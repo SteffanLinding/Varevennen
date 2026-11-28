@@ -1,6 +1,12 @@
 // "Nyt i appen": vises én gang, når appen er blevet opdateret. Nyeste først. Ny post = nyt id.
 // Skriv for den, der bruger appen, ikke for udvikleren. Højst 3-4 punkter pr. post.
 window.NYT = [
+  { id: '2026-11-28a', dato: '28. nov.', titel: 'Fælles liste og roligere Indkøb',
+    punkter: [
+      { h: 'Fælles liste', p: 'Del listen, varekort og opskrifter med en anden telefon. Start under Profil, og send en invitation. Kræver en gratis server, der sættes op én gang.', href: '#/profil' },
+      { h: 'Roligere Indkøb', p: 'Fundet og pris står øverst på samme linje, og første vare kommer tættere på toppen.' },
+      { h: 'Varekort', p: 'Pakken og prio 1 står øverst. Kan undværes og note ligger nedenunder.' }
+    ] },
   { id: '2026-11-22c', dato: '22. nov.', titel: 'Bedre stregkodelæser',
     punkter: [
       { h: 'Læser flere koder', p: 'Scanneren er gjort hurtigere og bedre til at læse små, mørke, uskarpe og skæve stregkoder, uanset hvor i billedet de står.' },

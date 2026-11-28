@@ -36,7 +36,7 @@
   const weekLabel = () => `uge ${weekNo(db.week)}`;
   let undo = null;
   const viewP = {}; let qtyOpen = null;   // which prio a row shows after a swipe, and which row has the quantity bar open
-  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { return false; } };
+  const save = (quiet) => { try { localStorage.setItem(KEY, JSON.stringify(db)); if (!quiet && window.Sync) window.Sync.touch(); return true; } catch (e) { return false; } };
 
   const RULES = {
     spring_over: ['Spring over', 'Køb ingenting af denne vare.'],
@@ -1004,6 +1004,7 @@
         <div class="choice choice--inline"><input type="checkbox" id="remsw" data-remsw ${remCfg().on ? 'checked' : ''}><label for="remsw">Mind mig om at tage kødet op<small>Når en ret med kød har fået en dag under Retter. Vises øverst på Indkøb og Retter.</small></label></div>
         ${remCfg().on ? `<div class="split"><div class="field"><label for="remdag">Hvornår</label><select class="input" id="remdag" data-remdag><option value="foer" ${remCfg().dag === 'foer' ? 'selected' : ''}>Dagen før</option><option value="samme" ${remCfg().dag === 'samme' ? 'selected' : ''}>Samme dag</option></select></div><div class="field"><label for="remtid">Klokken</label><input class="input" type="time" id="remtid" data-remtid value="${esc(remCfg().tid)}"></div></div>` : ''}
         <p class="meta">En app kan ikke selv ringe, når den er lukket. Under Retter kan I lægge påmindelserne i telefonens kalender, så får I en rigtig alarm.</p></section>
+      ${window.Sync ? window.Sync.section() : ''}
       <section class="section" id="p-data" aria-labelledby="pd"><h2 id="pd">Jeres data</h2>
         <p class="meta">Alt ligger kun på denne telefon. Tag en kopi, så I ikke mister varekort, lister og opskrifter, eller send kopien til den anden telefon og hent den ind der.</p>
         <div class="actions"><button class="btn btn--quiet" type="button" data-export>Gem en kopi</button><label class="btn btn--quiet">Hent en kopi ind<input type="file" accept="application/json,.json" class="visually-hidden" data-import></label></div>
@@ -1274,6 +1275,7 @@
       case 'katalog': html = katalog(q); tab = 'katalog'; title = 'Katalog'; break;
       case 'mine': html = mine(q); tab = 'mine'; title = q.get('v') || 'Mine varer'; if (q.get('kat')) { db.mineKat = q.get('kat'); save(); } break;
       case 'profil': html = profil(); tab = 'profil'; title = 'Profil'; break;
+      case 'join': html = window.Sync ? window.Sync.joinPage(q) : ''; tab = 'profil'; title = 'Fælles liste'; break;
       case 'hjaelp': html = hjaelp(q); tab = 'hjaelp'; title = 'Hjælp'; break;
       case 'frisk': html = frisk(q); tab = 'hjaelp'; title = 'Er den frisk?'; break;
       case 'ny-opskrift': html = nyOpskrift(q); tab = 'retter'; title = 'Ny opskrift'; break;
@@ -1811,5 +1813,11 @@
     }).catch(() => {}));
     document.addEventListener('click', (e) => { if (e.target.closest('[data-reload]')) location.reload(); });
   }
+  // the shared list (sync.js) talks to the app through this
+  window.DRV_APP = {
+    db: () => db, save, back, toast,
+    afterRemote: () => { mergeOwn(); Object.values(db.weeks).forEach((w) => { Object.assign(w, { ...blankWeek(), ...w }); w.dishes = (w.dishes || []).filter((d) => S.retter[d]); }); relabel(); autofill(); },
+    refresh: () => { const a = document.activeElement; if (a && a.matches && a.matches('input, textarea, select') && main.contains(a)) return; rerender(); }
+  };
   render();
 })();
