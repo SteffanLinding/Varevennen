@@ -920,3 +920,10 @@ label.btn:has(input:focus-visible) { outline: 2px solid var(--color-focus); outl
 /* Scanner-værktøjer */
 .scan__tools { display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 #teachsel { width: 100%; }
+
+/* Gennemgang efter UI/UX-guideline */
+.btn__sub { display: block; font-size: var(--text-xs); font-weight: 400; line-height: 1.2; opacity: .88; }
+.dock .btn--primary:has(.btn__sub) { padding-block: var(--space-2xs); line-height: 1.15; }
+.ing__img--none, .cat__img--none, .thumb--none, .row__img--blank { background: var(--color-paper-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23857d8a' stroke-opacity='.55' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 8h14l-1.2 11a1.5 1.5 0 0 1-1.5 1.3H7.7A1.5 1.5 0 0 1 6.2 19Z'/%3E%3Cpath d='M9 8V7a3 3 0 0 1 6 0v1'/%3E%3C/svg%3E") center / 46% no-repeat; }
+
+.btn:has(.btn__sub) { flex-direction: column; gap: 0; }
