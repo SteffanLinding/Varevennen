@@ -53,6 +53,8 @@
   const pl = (n, one, many) => `${n} ${n === 1 ? one : many}`;
   const lower1 = (s) => String(s).charAt(0).toLowerCase() + String(s).slice(1);
   const buzz = () => { try { navigator.vibrate?.(10); } catch (e) {} };
+  let justDone = false; const foldOpen = new Set();
+  const allHandled = () => { const r = listItems().filter((x) => !isOpt(x)); return r.length > 0 && r.every((x) => W().ticks[x] >= 1 && W().ticks[x] <= 4); };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // ---------- profile: allergies and items the household never buys ----------
   // varer: items that ARE the allergen and leave the list. tags: Open Food Facts allergen tags that hide a product.
@@ -571,6 +573,7 @@
     const req = items.filter((v) => !isOpt(v)); const nOpt = items.length - req.length;
     const done = req.filter((v) => W().ticks[v] >= 1 && W().ticks[v] <= 3).length;
     const missing = req.filter((v) => W().ticks[v] === 4).length;
+    const allIn = req.length > 0 && done + missing === req.length; const jd = justDone; justDone = false;
     const shopSel = `<div class="field shop no-print"><label for="shop">Jeg handler i</label><select class="input" id="shop" data-shop>${['', ...CHAINS].map((c) => `<option value="${esc(c)}" ${db.shop === c ? 'selected' : ''}>${c || 'Alle butikker'}</option>`).join('')}</select></div>`;
     const titleRow = `<div class="titlerow"><h1 tabindex="-1">Indkøb</h1><span class="titlerow__act no-print"><a class="iconbtn iconbtn--plain" href="#/overblik" aria-label="Overblik med pris og butik">${icon.list}</a><a class="iconbtn iconbtn--plain" href="#/del" aria-label="Del listen">${icon.share}</a></span></div>`;
     const ps = items.length ? priceSum(items) : { n: 0, of: 0, sum: 0 };
@@ -610,7 +613,9 @@
     const LN = Object.keys(db.lister || {});
     const fixedRow = LN.length ? `<section class="habits no-print" aria-labelledby="flh"><h2 id="flh">Faste lister</h2><ul class="habits__list">${LN.map((n) => `<li><button type="button" class="habit" data-loadlist="${esc(n)}" aria-label="Hent ${esc(n)} ind i ${weekLabel()}">${icon.plus}<span>${esc(n)}${db.lister[n].butik ? ` <small>${esc(db.lister[n].butik)}</small>` : ''}</span></button></li>`).join('')}</ul></section>` : '';
     const habitRow = fixedRow + (hb.length ? `<section class="habits no-print" aria-labelledby="hbh"><h2 id="hbh">I plejer også at købe</h2><ul class="habits__list">${hb.map((v) => { const im = itemImg(v); return `<li><button type="button" class="habit" data-add="${esc(v)}" aria-label="Læg ${esc(v)} på listen">${im ? `<img src="${esc(im.src)}" alt="" width="40" height="40">` : ''}<span>${esc(v)}</span>${icon.plus}</button></li>`; }).join('')}</ul></section>` : '');
-    return head + thawBanner() + habitRow + err + undoLine + rows + `<p class="visually-hidden" id="swipe-help">Brug piletasterne for at se prio 2 og 3.</p>` + composer();
+    const gone = req.filter((v) => W().ticks[v] === 4);
+    const fin = allIn ? `<section class="finish${jd ? ' finish--new' : ''}"${jd ? ' role="status"' : ''} aria-labelledby="fin-h"><span class="finish__mark" aria-hidden="true">${icon.check}</span><div class="finish__txt"><h2 id="fin-h">Så er I færdige</h2><p class="meta">${pl(done, 'vare', 'varer')} fundet${gone.length ? `. Ikke fundet: ${esc(gone.join(', '))}` : ''}${ps.n ? `. Samlet ca. ${kr(Math.round(ps.sum))}` : ''}.</p></div><p class="finish__act no-print"><a class="btn btn--quiet btn--s" href="#/retter">Planlæg næste uge</a></p></section>` : '';
+    return head + thawBanner() + habitRow + err + undoLine + fin + rows + `<p class="visually-hidden" id="swipe-help">Brug piletasterne for at se prio 2 og 3.</p>` + composer();
   }
 
   const tidLang = (t) => String(t).replace(/^(\d+)\s*t$/, (m, n) => n === '1' ? '1 time' : n + ' timer');
@@ -831,7 +836,7 @@
     const manual = `<form class="form scan__manual" id="eanform" novalidate data-vare="${esc(target)}"><div class="field"><label for="ean">Eller skriv stregkoden</label><input class="input" id="ean" name="ean" inputmode="numeric" autocomplete="off" maxlength="14" pattern="[0-9]*" aria-describedby="ean-help" value="${esc(ean)}"></div><div><button class="btn btn--quiet btn--wide" type="submit">Tjek stregkoden</button><p class="help" id="ean-help" aria-live="polite"></p></div></form>`;
     if (!ean) {
       return head + `<div class="scan">
-        <div class="viewfinder" id="viewfinder"><video id="camvid" muted playsinline aria-hidden="true"></video><div class="viewfinder__frame"><p id="cam-msg">Starter kameraet…</p></div></div>
+        <div class="viewfinder" id="viewfinder"><video id="camvid" muted playsinline aria-hidden="true"></video><div class="viewfinder__frame"><p id="cam-msg"><span class="spin" aria-hidden="true"></span>Starter kameraet…</p></div></div>
         <p class="lead">${target ? `Hold stregkoden på ${esc(lower1(target))} foran kameraet.` : 'Hold stregkoden foran kameraet. Appen finder selv varen på listen.'}</p>
         <p class="help" id="cam-help" aria-live="polite"></p>
         <div class="scan__tools"><button class="btn btn--quiet btn--s" type="button" data-torch hidden aria-pressed="false">Tænd lommelygte</button><label class="btn ${'BarcodeDetector' in window ? 'btn--quiet' : 'btn--primary'} btn--s photo-pick">${icon.camera}<span>Tag billede af stregkoden</span><input type="file" accept="image/*" capture="environment" class="visually-hidden" id="eanfoto" aria-label="Tag billede af stregkoden"></label></div>
@@ -877,7 +882,7 @@
     const slot = () => document.getElementById('off-slot'); const el = slot(); if (!el || byEan[ean]) return;
     const show = (o) => { const s = slot(); if (!s || !o) return; s.textContent = `Open Food Facts siger: ${[o.brands && o.brands.split(',')[0], o.product_name, o.quantity].filter(Boolean).join(', ')}.`; const sel = document.getElementById('teachsel'); const g = sel && o.product_name ? findItems(o.product_name, 3) : []; if (g.length && !sel.querySelector('optgroup[label="Forslag"]')) sel.insertAdjacentHTML('afterbegin', `<optgroup label="Forslag">${g.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('')}</optgroup>`); };
     if (offCache[ean]) return show(offCache[ean]);
-    el.textContent = 'Slår varen op…';
+    el.innerHTML = '<span class="spin" aria-hidden="true"></span>Slår varen op…';
     try {
       const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${ean}.json?fields=product_name,brands,quantity`, { cache: 'force-cache' }); const j = await r.json();
       if (j.status === 1 && j.product && (j.product.product_name || j.product.brands)) { offCache[ean] = j.product; show(j.product); } else { const s = slot(); if (s) s.textContent = 'Varen findes ikke i Open Food Facts. Vælg selv, hvilken vare det er.'; }
@@ -978,7 +983,11 @@
   }
 
   // ---------- profile ----------
-  function profil() {
+  function profil(q) {
+    const vis = q && q.get('vis'); if (vis) foldOpen.add(vis);
+    return profilRaw().replace(/<section class="section" id="(p-[a-z]+)" aria-labelledby="([a-z0-9]+)"><h2 id="\2">([^<]+)<\/h2>([\s\S]*?)<\/section>/g, (m, id, lid, title, body) => id === 'p-allergi' ? m : `<details class="fold section" id="${id}"${foldOpen.has(id) ? ' open' : ''}><summary><h2 id="${lid}">${title}</h2><span class="fold__chev" aria-hidden="true">${icon.fwd}</span></summary><div class="fold__body">${body}</div></details>`);
+  }
+  function profilRaw() {
     const pf = prof(); const n = pf.allergi.length;
     const off = S.varer.map((x) => x.navn).filter((v) => blockOf(v));
     const groups = {}; S.varer.forEach(({ navn: v }) => (groups[catOf[v]] ||= []).push(v));
@@ -1274,7 +1283,7 @@
       case 'retter': html = retter(q); tab = 'retter'; title = 'Retter'; document.body.classList.add('has-dock'); break;
       case 'katalog': html = katalog(q); tab = 'katalog'; title = 'Katalog'; break;
       case 'mine': html = mine(q); tab = 'mine'; title = q.get('v') || 'Mine varer'; if (q.get('kat')) { db.mineKat = q.get('kat'); save(); } break;
-      case 'profil': html = profil(); tab = 'profil'; title = 'Profil'; break;
+      case 'profil': html = profil(q); tab = 'profil'; title = 'Profil'; break;
       case 'join': html = window.Sync ? window.Sync.joinPage(q) : ''; tab = 'profil'; title = 'Fælles liste'; break;
       case 'hjaelp': html = hjaelp(q); tab = 'hjaelp'; title = 'Hjælp'; break;
       case 'frisk': html = frisk(q); tab = 'hjaelp'; title = 'Er den frisk?'; break;
@@ -1481,6 +1490,11 @@
   let focusNext = false;
   // redraw the same screen in place: keep the scroll position, never jump
   const rerender = () => { const y = window.scrollY; focusNext = false; render(); window.scrollTo(0, y); };
+  // fold-ud i Profil huskes, så de ikke lukker sig, når siden tegnes igen
+  document.addEventListener('toggle', (e) => { const d = e.target; if (d.classList && d.classList.contains('fold') && d.id) { if (d.open) foldOpen.add(d.id); else foldOpen.delete(d.id); } }, true);
+  // billeder får en rolig pladsholder, til de er hentet
+  const imgDone = (e) => { if (e.target && e.target.tagName === 'IMG') e.target.setAttribute('data-ld', ''); };
+  document.addEventListener('load', imgDone, true); document.addEventListener('error', imgDone, true);
   document.addEventListener('click', (e) => {
     const a = e.target.closest('a[href^="#/"]');
     if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey) return;
@@ -1657,8 +1671,12 @@
     const t = e.target.closest('[data-tick]');
     if (t) {
       const v = t.dataset.tick;
+      const wasAll = allHandled();
       if (W().ticks[v]) { undo = { v, t: W().ticks[v] }; W().ticks[v] = 0; } else { undo = null; learnRoute(v); W().ticks[v] = +t.dataset.p || 1; buzz(); }
-      save(); rerender(); document.querySelector(`[data-tick="${CSS.escape(v)}"]`)?.focus({ preventScroll: true }); return;
+      if (!wasAll && allHandled()) { justDone = true; try { navigator.vibrate?.([15, 70, 15]); } catch (err) {} }
+      save(); rerender(); document.querySelector(`[data-tick="${CSS.escape(v)}"]`)?.focus({ preventScroll: true });
+      document.querySelector('.finish--new')?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      return;
     }
     const ph = e.target.closest('[data-photo]');
     if (ph) { const h = main.querySelector('[data-photo-help]'); if (h) h.textContent = 'Kameraet er ikke koblet på endnu i prototypen.'; return; }

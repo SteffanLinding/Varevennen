@@ -1,6 +1,13 @@
 // "Nyt i appen": vises én gang, når appen er blevet opdateret. Nyeste først. Ny post = nyt id.
 // Skriv for den, der bruger appen, ikke for udvikleren. Højst 3-4 punkter pr. post.
 window.NYT = [
+  { id: '2026-12-15a', dato: '15. dec.', titel: 'En lille afslutning og en roligere Profil',
+    punkter: [
+      { h: 'Så er I færdige', p: 'Når alt på listen er fundet, får I en besked med, hvad der blev fundet og ca. hvad det kostede. Herfra kan I planlægge næste uge.', href: '#/indkob' },
+      { h: 'Roligere Profil', p: 'Kun Allergier ligger åbne. Resten er foldet sammen og åbner med ét tryk.', href: '#/profil' },
+      { h: 'Man kan se, at noget sker', p: 'Opslag af stregkoder, kameraet og Synkronisér nu viser en lille spinner, og billeder får en rolig plads, til de er hentet.' },
+      { h: 'Større knapper', p: 'Alt, der trykkes på, er nu mindst 44 px højt, også i Retter og overblikket.' }
+    ] },
   { id: '2026-11-28a', dato: '28. nov.', titel: 'Fælles liste og roligere Indkøb',
     punkter: [
       { h: 'Fælles liste', p: 'Del listen, varekort og opskrifter med en anden telefon. Start under Profil, og send en invitation. Kræver en gratis server, der sættes op én gang.', href: '#/profil' },

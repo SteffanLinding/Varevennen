@@ -935,3 +935,45 @@ label.btn:has(input:focus-visible) { outline: 2px solid var(--color-focus); outl
 .sumprice b { font-size: var(--text-lg, 1.125rem); font-weight: 700; font-variant-numeric: tabular-nums; }
 .sumprice .link { font-size: var(--text-xs); color: var(--color-ink-2); }
 .summary__more { margin-top: 0; }
+
+/* ---- Peak-end, Doherty og Hick (UX-love fra videoen) ---- */
+/* Afslutning: alt på listen er fundet */
+.finish { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-xs) var(--space-md); align-items: center; margin-top: var(--space-md); padding: var(--space-md); border: 1px solid var(--color-ink); border-radius: var(--radius-card); background: var(--color-accent-soft); }
+.finish__mark { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--color-ink); color: var(--color-paper); }
+.finish__mark svg { width: 26px; height: 26px; }
+.finish__txt h2 { font: 800 var(--text-xl)/1.1 var(--font-display); font-stretch: 62%; letter-spacing: var(--tracking-display); }
+.finish__txt .meta { margin-top: var(--space-3xs); overflow-wrap: anywhere; }
+.finish__act { grid-column: 1 / -1; }
+.finish--new { animation: finish-in 420ms var(--ease-out) both; }
+.finish--new .finish__mark { animation: finish-pop 520ms var(--ease-out) 120ms both; }
+.finish--new .finish__mark path { stroke-dasharray: 30; stroke-dashoffset: 30; animation: finish-draw 420ms var(--ease-out) 320ms forwards; }
+@keyframes finish-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes finish-pop { from { transform: scale(0.5); } 60% { transform: scale(1.12); } to { transform: none; } }
+@keyframes finish-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .finish--new, .finish--new .finish__mark { animation: none; } .finish--new .finish__mark path { animation: none; stroke-dasharray: none; stroke-dashoffset: 0; } }
+
+/* Doherty: vis straks, at noget sker */
+.spin { display: inline-block; width: 1em; height: 1em; margin-right: var(--space-2xs); vertical-align: -0.15em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 700ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } }
+img[loading="lazy"]:not([data-ld]) { background: var(--color-paper-3); animation: pulse 1.4s var(--ease-in-out) infinite alternate; }
+@media (prefers-reduced-motion: reduce) { img[loading="lazy"]:not([data-ld]) { animation: none; } }
+button[aria-busy="true"] { opacity: 0.8; cursor: progress; }
+
+/* Hick: Profil er foldet sammen, så man ser få valg ad gangen */
+.fold { border-top: 1px solid var(--color-rule); margin-top: var(--space-md); }
+.fold > summary { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); min-height: 56px; cursor: pointer; list-style: none; border-radius: var(--radius-input); }
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary h2 { margin: 0; }
+.fold > summary:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.fold__chev { display: grid; place-items: center; width: 44px; height: 44px; color: var(--color-ink-2); transition: transform var(--dur-short) var(--ease-out); }
+.fold__chev svg { width: 20px; height: 20px; }
+.fold[open] > summary .fold__chev { transform: rotate(90deg); }
+.fold__body { padding-bottom: var(--space-md); }
+@media (prefers-reduced-motion: reduce) { .fold__chev { transition: none; } }
+
+/* Fitts: alt, der trykkes på, er mindst 44 px højt */
+.seg a, .seg button { min-height: 44px; }
+.sumprice .link { display: inline-flex; align-items: center; min-height: 44px; margin-block: -10px; }
+.ov__name { padding-block: 10px; margin-block: -10px; }
+.pick__name a, .pickweek .row__name { display: inline-block; padding-block: 8px; margin-block: -8px; }
