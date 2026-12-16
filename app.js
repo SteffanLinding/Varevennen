@@ -36,7 +36,8 @@
   const weekLabel = () => `uge ${weekNo(db.week)}`;
   let undo = null;
   const viewP = {}; let qtyOpen = null;   // which prio a row shows after a swipe, and which row has the quantity bar open
-  const save = (quiet) => { try { localStorage.setItem(KEY, JSON.stringify(db)); if (!quiet && window.Sync) window.Sync.touch(); return true; } catch (e) { return false; } };
+  let lastSaved = null; try { lastSaved = localStorage.getItem(KEY); } catch (e) {}
+  const save = (quiet) => { try { const js = JSON.stringify(db); localStorage.setItem(KEY, js); lastSaved = js; if (!quiet && window.Sync) window.Sync.touch(); return true; } catch (e) { return false; } };
 
   const RULES = {
     spring_over: ['Spring over', 'Køb ingenting af denne vare.'],
@@ -65,11 +66,26 @@
   const inHousehold = () => !!(window.Sync && window.Sync.state && window.Sync.state());
   const dkDate = (t) => new Date(t).toLocaleString('da-DK', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   const countOf = (d, k) => Object.keys((d && d[k]) || {}).length;
-  function addFrom(d) {
+  const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x);
+  const PROTO = /^(__proto__|constructor|prototype|hasOwnProperty|toString|valueOf)$/;
+  // only accept what really looks like a Varevennen copy: objects of objects, recipes with an ingredient list
+  function cleanCopy(d) {
+    if (!isObj(d)) return null;
+    const out = {};
+    const ok = (k, test) => { const src = d[k]; if (!isObj(src)) return; out[k] = {}; Object.entries(src).forEach(([n, v]) => { if (!PROTO.test(n) && n.length <= 80 && test(v)) out[k][n] = v; }); };
+    ok('opskrifter', (v) => isObj(v) && Array.isArray(v.varer) && v.varer.every((x) => typeof x === 'string'));
+    ok('lister', (v) => isObj(v) && Array.isArray(v.dishes));
+    ok('egne', (v) => typeof v === 'string');
+    ok('weeks', isObj); ok('cards', isObj);
+    ['profil', 'emne', 'dishFoto', 'shop', 'habits'].forEach((k) => { if (k in d) out[k] = d[k]; });
+    return out;
+  }
+  function addFrom(d0) {
+    const d = cleanCopy(d0) || {};
     const got = { n: 0, skipped: 0, lister: 0 };
     db.opskrifter ||= {}; db.lister ||= {}; db.egne ||= {};
     Object.entries(d.egne || {}).forEach(([k, v]) => { if (!db.egne[k]) db.egne[k] = v; if (!catOf[k]) catOf[k] = v; });
-    Object.entries(d.opskrifter || {}).forEach(([k, v]) => { if (db.opskrifter[k]) got.skipped++; else { db.opskrifter[k] = JSON.parse(JSON.stringify(v)); got.n++; } });
+    Object.entries(d.opskrifter || {}).forEach(([k, v]) => { if (db.opskrifter[k] || S.retter[k]) got.skipped++; else { db.opskrifter[k] = JSON.parse(JSON.stringify(v)); got.n++; } });
     Object.entries(d.lister || {}).forEach(([k, v]) => { if (!db.lister[k]) { db.lister[k] = JSON.parse(JSON.stringify(v)); got.lister++; } });
     mergeOwn(); save(); return got;
   }
@@ -237,7 +253,7 @@
   const composer = () => `<div class="composer no-print"><div class="composer__in">
     <ul id="addlist" class="addlist" role="listbox" aria-label="Forslag" hidden></ul>
     <form class="composer__row" id="addform" autocomplete="off" novalidate>
-      <label class="composer__field"><span class="visually-hidden">Tilføj vare</span>${icon.search}<input id="addq" name="q" type="text" placeholder="Tilføj vare…" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" role="combobox" aria-autocomplete="list" aria-controls="addlist" aria-expanded="false"></label>
+      <label class="composer__field"><span class="visually-hidden">Tilføj vare</span>${icon.search}<input id="addq" name="q" type="text" maxlength="80" placeholder="Tilføj vare…" enterkeyhint="done" autocomplete="off" autocapitalize="sentences" role="combobox" aria-autocomplete="list" aria-controls="addlist" aria-expanded="false"></label>
       ${SR ? `<button class="iconbtn iconbtn--round" type="button" data-dictate aria-label="Sig hvad du skal have">${icon.mic}</button>` : ''}
       <a class="iconbtn iconbtn--round iconbtn--accent" href="#/scan" aria-label="Scan en vare">${icon.scan}</a>
     </form></div></div>`;
@@ -263,13 +279,14 @@
     return was;
   }
   function newItem(name) {
-    const v = name.trim().replace(/^./, (c) => c.toUpperCase());
+    let v = name.trim().replace(/^./, (c) => c.toUpperCase()).slice(0, 80); if (PROTO.test(v.toLowerCase())) v += '.';
     db.egne ||= {}; if (!catOf[v]) { db.egne[v] = 'Andet'; catOf[v] = 'Andet'; }
     return v;
   }
   function toast(text, withUndo) {
     let el = document.getElementById('toast');
     if (!el) { el = document.createElement('div'); el.id = 'toast'; el.className = 'toast'; el.setAttribute('role', 'status'); document.body.append(el); }
+    el.dataset.at = Date.now();
     el.innerHTML = `<span>${esc(text)}</span>${withUndo ? '<button type="button" class="toast__undo" data-toast-undo>Fortryd</button>' : ''}`;
     el.classList.add('is-on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('is-on'), 4000);
   }
@@ -292,11 +309,11 @@
   const NUM = { en: 1, et: 1, én: 1, ét: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, syv: 7, otte: 8, ni: 9, ti: 10, elleve: 11, tolv: 12, halv: 1, par: 2 };
   const UNITS = /^(liter|l|stk|stykker|styk|pakker|pakke|poser|pose|dåser|dåse|kilo|kg|gram|g|bakker|bakke|flasker|flaske|glas|ruller|rulle|bundter|bundt|af|med|noget|nogle|lidt|frisk|friske)$/;
   function parseSpoken(text) {
-    const parts = norm(String(text).replace(/[,;\n]+/g, ' og ')).replace(/\b(og så|og|samt|plus|så)\b/g, ',').split(',').map((x) => x.trim()).filter(Boolean);
+    const parts = norm(String(text).replace(/\d+[.,]\d+/g, ' ').replace(/[,;\n]+/g, ' og ')).replace(/\b(og så|og|samt|plus|så)\b/g, ',').split(',').map((x) => x.trim()).filter(Boolean);
     const out = []; const unknown = []; const guess = [];
     parts.forEach((part) => {
       let ws = part.split(' ').filter((w) => !/^(øh|øhm|vi|skal|have|bruge|købe|lige|også|nej|vent|du|kan|jeg|tage|med|hjem)$/.test(w)); let n = 1;
-      const num = ws.findIndex((w) => /^\d+$/.test(w) || NUM[w]); if (num > -1) { n = /^\d+$/.test(ws[num]) ? +ws[num] : NUM[ws[num]]; ws.splice(num, 1); }
+      const num = ws.findIndex((w) => /^\d+$/.test(w) || NUM[w]); if (num > -1) { n = Math.min(99, /^\d+$/.test(ws[num]) ? +ws[num] : NUM[ws[num]]) || 1; ws.splice(num, 1); }
       ws = ws.filter((w) => !UNITS.test(w)); const phrase = ws.join(' '); if (!phrase) return;
       const hit = findItems(phrase, 1)[0] || findItems(ws[ws.length - 1], 1)[0];
       if (hit && !(norm(hit) === norm(phrase) || norm(hit).startsWith(norm(phrase)) || norm(hit).split(' ').some((w) => w.startsWith(norm(phrase)))) && findItems(phrase, 3).length > 1) guess.push([phrase, hit]);
@@ -712,7 +729,7 @@
   }
 
   function vaelg(v, q) {
-    const prio = +(q.get('prio') || 1);
+    const prio = Math.min(3, Math.max(1, Math.round(+q.get('prio')) || 1));
     const shop = q.has('butik') ? q.get('butik') : (db.shop || '');
     const type = q.get('type') || '';
     const brand = q.get('maerke') || '';
@@ -784,7 +801,8 @@
     const autos = all.filter((x) => stdCard(x) && stdCard(x).auto);
     const cats = [...new Set(all.map((x) => catOf[x]))];
     const kat = f === 'forslag' ? '' : (cats.includes(q.get('kat')) ? q.get('kat') : (cats.includes(db.mineKat) ? db.mineKat : cats[0]));
-    const shown = (x) => (f === 'forslag' ? autos.includes(x) : catOf[x] === kat);
+    const nt = norm(term);
+    const shown = (x) => (nt ? (norm(x).includes(nt) || stem(norm(x)).includes(stem(nt))) : f === 'forslag' ? autos.includes(x) : catOf[x] === kat);
     const chip = (href, on, label) => `<a class="chip" data-replace href="${href}" ${on ? 'aria-current="true"' : ''}>${label}</a>`;
     const row = (x) => { const c = stdCard(x) || {}; const im = imgOf(c, 1); return `<li data-name="${esc(norm(x))}" ${shown(x) ? '' : 'hidden'}><a class="pvare" href="#/mine?v=${slug(x)}">${im && im.billede ? `<img class="row__img" src="${esc(im.billede)}" alt="" width="400" height="400" loading="lazy">` : '<span class="row__img row__img--blank" aria-hidden="true"></span>'}<span class="row__txt"><span class="row__name">${esc(x)}${c.auto ? ' <span class="badge">Forslag</span>' : ''}</span><span class="row__want">${blockOf(x) ? esc(blockOf(x)) : c.p1 ? nb(c.p1) : 'Intet valgt endnu'}</span></span>${icon.fwd}</a></li>`; };
     return `<div class="screen-head"><h1 tabindex="-1">Mine varer</h1><p class="lead">Jeres faste valg for alle uger. Vælg en kategori og derefter en vare.</p></div>
@@ -1294,10 +1312,16 @@
 
   // ---------- router ----------
   function render() {
+    try { renderInner(); } catch (err) {
+      if (window.console) console.error(err);
+      main.innerHTML = '<div class="screen-head"><h1 tabindex="-1">Den side kunne ikke vises</h1><p class="lead">Det er ikke jer, der har gjort noget forkert. Jeres ting er ikke slettet.</p></div><p><a class="btn btn--primary" href="#/indkob">Tilbage til Indkøb</a></p>';
+    }
+  }
+  function renderInner() {
     const raw = location.hash.replace(/^#\/?/, '') || 'indkob';
     const [path, qs] = raw.split('?');
     const q = new URLSearchParams(qs || '');
-    const parts = path.split('/').map(decodeURIComponent);
+    const parts = path.split('/').map((x) => { let y; try { y = decodeURIComponent(x); } catch (e) { y = '(ukendt)'; } return PROTO.test(y) ? '(ukendt)' : y; });
     setStatus('');
     let html, tab = 'indkob', title = 'Indkøb';
     document.body.classList.remove('has-dock');
@@ -1369,10 +1393,11 @@
   });
 
   // keep unsaved editor text when moving prios or going to the picker
+  const cleanMax = (t) => { const x = String(t).replace(/\s*(kr\.?|,-)\s*$/i, '').trim(); return /^\d{1,5}([.,]\d{1,2})?$/.test(x) ? x : ''; };
   function syncDraft(form) {
     const v = form.dataset.vare; const c = db.cards[v] ||= { rule: 'spring_over' };
     [1, 2, 3].forEach((n) => { c['p' + n] = form['p' + n].value.trim(); c['ean' + n] = form['e' + n].value.trim(); });
-    c.rule = form.rule.value || c.rule; c.max = form.max.value.trim(); c.store = form.store.value.trim(); c.note = form.note.value.trim();
+    c.rule = form.rule.value || c.rule; c.max = cleanMax(form.max.value); c.store = form.store.value.trim(); c.note = form.note.value.trim();
     return c;
   }
   function shrink(file, max = 600) {
@@ -1501,7 +1526,8 @@
     if (e.target.matches('[data-import]') && e.target.files && e.target.files[0]) {
       const h = document.getElementById('data-help'); const inp = e.target;
       if (inHousehold()) { h.textContent = 'Det kan ikke lade sig gøre, mens I deler liste. Brug "Hent opskrifter ind fra en kopi".'; inp.value = ''; return; }
-      inp.files[0].text().then((t) => { const d = JSON.parse(t); if (!d || !d.weeks || !d.cards) throw new Error('bad');
+      if (inp.files[0].size > 5e6) { h.textContent = 'Filen er for stor til at være en kopi fra Varevennen (over 5 MB). Der er ikke ændret noget.'; inp.value = ''; return; }
+      inp.files[0].text().then((t) => { const raw0 = JSON.parse(t); if (!isObj(raw0) || !isObj(raw0.weeks) || !isObj(raw0.cards) || (raw0.v != null && !(raw0.v >= 1 && raw0.v <= 3))) throw new Error('bad'); const d = { ...raw0, ...cleanCopy(raw0) };
         const mine = { o: countOf(db, 'opskrifter'), l: countOf(db, 'lister') };
         if (!confirm(`Det her erstatter ALT på denne telefon.\n\nI har nu: ${pl(mine.o, 'egen opskrift', 'egne opskrifter')} og ${pl(mine.l, 'fast liste', 'faste lister')}.\nKopien har: ${pl(countOf(d, 'opskrifter'), 'opskrift', 'opskrifter')} og ${pl(countOf(d, 'lister'), 'fast liste', 'faste lister')}.\n\nVil I bare have opskrifterne fra kopien, så tryk Annullér og brug "Hent opskrifter ind".\n\nDer gemmes en sikkerhedskopi, som I kan hente tilbage under Profil.`)) { inp.value = ''; return; }
         if (!backupNow('Før I erstattede alt med en kopi')) { if (!confirm('Der er ikke plads til en sikkerhedskopi. Erstat alligevel?')) { inp.value = ''; return; } }
@@ -1511,7 +1537,8 @@
     }
     if (e.target.matches('[data-import-add]') && e.target.files && e.target.files[0]) {
       const h = document.getElementById('data-help'); const inp = e.target;
-      inp.files[0].text().then((t) => { const d = JSON.parse(t); if (!d || typeof d !== 'object' || (!d.opskrifter && !d.lister && !d.weeks)) throw new Error('bad');
+      if (inp.files[0].size > 5e6) { h.textContent = 'Filen er for stor til at være en kopi fra Varevennen (over 5 MB). Der er ikke ændret noget.'; inp.value = ''; return; }
+      inp.files[0].text().then((t) => { const d = cleanCopy(JSON.parse(t)); if (!d || (!countOf(d, 'opskrifter') && !countOf(d, 'lister') && !countOf(d, 'weeks'))) throw new Error('bad');
         backupNow('Før I hentede opskrifter ind'); const g = addFrom(d); rerender(); const hh = document.getElementById('data-help'); if (hh) hh.textContent = addMsg(g); toast(addMsg(g)); })
         .catch(() => { h.textContent = 'Filen kunne ikke læses. Vælg en kopi, der er gemt fra Varevennen.'; });
       inp.value = ''; return;
@@ -1686,7 +1713,7 @@
     if (kf) { const form = kf.closest('form'); if (form) { syncDraft(form); save(); } return; }
     const pk = e.target.closest('[data-pick]');
     if (pk) {
-      const parts = location.hash.split('?')[0].split('/'); const v = decodeURIComponent(parts[2]); const prio = +(new URLSearchParams(location.hash.split('?')[1] || '').get('prio') || 1);
+      const parts = location.hash.split('?')[0].split('/'); const v = decodeURIComponent(parts[2]); const prio = Math.min(3, Math.max(1, Math.round(+(new URLSearchParams(location.hash.split('?')[1] || '').get('prio')) || 1)));
       const c = db.cards[v] ||= { rule: 'spring_over' }; const p = byEan[pk.dataset.pick];
       const at = [1, 2, 3].find((n) => c['ean' + n] === p.ean);
       if (at && at !== prio) swapPrio(c, at, prio); else { c['p' + prio] = prodLabel(p); c['ean' + prio] = p.ean; }
@@ -1772,6 +1799,7 @@
     if (form.id === 'newlistform') {
       const n = form.nln.value.trim(); const help = document.getElementById('nl-help');
       if (!n) { form.nln.setAttribute('aria-invalid', 'true'); help.dataset.error = ''; help.textContent = 'Giv listen et navn.'; form.nln.focus(); return; }
+      if (PROTO.test(n)) { form.nln.setAttribute('aria-invalid', 'true'); help.dataset.error = ''; help.textContent = 'Det navn kan ikke bruges. Prøv et andet.'; form.nln.focus(); return; }
       if (db.lister && db.lister[n]) { form.nln.setAttribute('aria-invalid', 'true'); help.dataset.error = ''; help.textContent = 'Der findes allerede en liste med det navn.'; form.nln.focus(); return; }
       const fromWeek = form.nlw.checked;
       (db.lister ||= {})[n] = fromWeek ? JSON.parse(JSON.stringify({ dishes: W().dishes, extra: W().extra || {}, qty: W().qty || {}, skip: W().skip || {}, opt: W().opt || {}, note: W().note || {}, butik: form.nlb.value })) : { dishes: [], extra: {}, qty: {}, skip: {}, butik: form.nlb.value };
@@ -1785,7 +1813,7 @@
     }
     if (form.id === 'saveform') {
       const n = form.ln.value.trim(); const help = document.getElementById('save-list-help');
-      if (!n) { form.ln.setAttribute('aria-invalid', 'true'); help.dataset.error = ''; help.textContent = 'Giv listen et navn.'; form.ln.focus(); return; }
+      if (!n || PROTO.test(n)) { form.ln.setAttribute('aria-invalid', 'true'); help.dataset.error = ''; help.textContent = n ? 'Det navn kan ikke bruges. Prøv et andet.' : 'Giv listen et navn.'; form.ln.focus(); return; }
       db.lister ||= {}; const had = !!db.lister[n]; db.lister[n] = JSON.parse(JSON.stringify({ dishes: W().dishes, extra: W().extra || {}, qty: W().qty || {}, skip: W().skip || {}, opt: W().opt || {}, note: W().note || {} }));
       save(); rerender(); toast(had ? `${n} er opdateret.` : `${n} er gemt.`); return;
     }
@@ -1793,7 +1821,8 @@
       const name = form.rn.value.trim().replace(/^./, (c) => c.toUpperCase()); const help = document.getElementById('recipe-help'); const edit = form.dataset.edit;
       const nh = document.getElementById('rn-help'); form.rn.removeAttribute('aria-invalid'); nh.textContent = '';
       if (!name) { form.rn.setAttribute('aria-invalid', 'true'); nh.dataset.error = ''; nh.textContent = 'Retten mangler et navn.'; form.rn.focus(); return; }
-      if (name !== edit && S.retter[name] && !(db.opskrifter && db.opskrifter[name])) { form.rn.setAttribute('aria-invalid', 'true'); nh.dataset.error = ''; nh.textContent = 'Der findes allerede en ret med det navn.'; form.rn.focus(); return; }
+      if (PROTO.test(name.toLowerCase())) { form.rn.setAttribute('aria-invalid', 'true'); nh.dataset.error = ''; nh.textContent = 'Det navn kan ikke bruges. Prøv et andet.'; form.rn.focus(); return; }
+      if (Object.keys(S.retter).some((k) => k !== edit && norm(k) === norm(name))) { form.rn.setAttribute('aria-invalid', 'true'); nh.dataset.error = ''; nh.textContent = 'Der findes allerede en ret med det navn.'; form.rn.focus(); return; }
       const ing = parseIngredients(form.ri.value);
       if (!ing.varer.length) { form.ri.setAttribute('aria-invalid', 'true'); const ih = document.getElementById('ri-help'); ih.dataset.error = ''; ih.textContent = 'Skriv mindst én ingrediens.'; form.ri.focus(); return; }
       db.opskrifter ||= {};
@@ -1805,7 +1834,7 @@
       mergeOwn(); save(); location.hash = `#/ret/${slug(name)}`; setTimeout(() => toast(`${name} er gemt.`), 50); return;
     }
     if (form.id === 'addform') {
-      const q = form.q.value; if (!q.trim()) return;
+      const q = form.q.value; if (!q.trim()) { form.q.value = ''; toast('Skriv, hvad I skal have.'); form.q.focus(); return; }
       const sel = document.querySelector('#addlist [aria-selected="true"]');
       if (sel) { sel.click(); return; }
       const { out, unknown, guess } = parseSpoken(q);
@@ -1860,8 +1889,13 @@
   const trail = [location.hash || '#/indkob'];
   let settling = false;
   window.addEventListener('scroll', () => { if (!settling) pos[location.hash || '#/indkob'] = window.scrollY; }, { passive: true });
+  // another tab of the app changed the data: reload before this tab can overwrite it with old data
+  const stale = () => { try { if (lastSaved !== null && localStorage.getItem(KEY) !== lastSaved && !/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '')) location.reload(); } catch (e) {} };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) stale(); });
+  window.addEventListener('focus', stale);
   window.addEventListener('hashchange', (e) => {
     const to = location.hash;
+    { const t = document.getElementById('toast'); if (t && Date.now() - (+t.dataset.at || 0) > 400) t.remove(); }
     const i = trail.lastIndexOf(to);
     const isBack = i > -1 && i === trail.length - 2;
     if (isBack) trail.pop(); else if (trail[trail.length - 1] !== to) trail.push(to);

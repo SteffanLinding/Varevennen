@@ -991,3 +991,19 @@ button[aria-busy="true"] { opacity: 0.8; cursor: progress; }
 .weeknav__lbl { flex: 1 1 7rem; min-width: 0; }
 .weeknav__now { flex: 0 0 auto; }
 .tabbar a { font-size: min(var(--text-sm), 3.4vw); line-height: 1.15; overflow-wrap: anywhere; text-align: center; }
+
+/* ---------- launch-qa: rettelser (2026-12-16) ---------- */
+/* lange ord og lange navne må aldrig sprænge en række */
+main { overflow-wrap: anywhere; }
+.row__want, .row__name, .toast span { overflow-wrap: anywhere; min-width: 0; }
+.toast { max-width: min(92vw, 28rem); }
+/* felter og valgbokse må aldrig være bredere end deres kort (stor skrift) */
+.input, select.input, .field { max-width: 100%; min-width: 0; }
+.shop { min-width: 0; }
+.shop select { width: 100%; text-overflow: ellipsis; }
+/* tap-mål: tekstetiketter og links, der virker som knapper */
+.check, .toggle, label.check, .field--check label { min-height: 44px; display: flex; align-items: center; }
+main a.link { display: inline-block; padding-block: 0.7em; }
+/* kategorirækken må ikke klippe første chip */
+.chips--scroll { scroll-padding-inline: var(--space-md); }
+.chips--scroll > :first-child { margin-inline-start: 0; }
