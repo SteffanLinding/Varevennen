@@ -54,6 +54,26 @@
   const lower1 = (s) => String(s).charAt(0).toLowerCase() + String(s).slice(1);
   const buzz = () => { try { navigator.vibrate?.(10); } catch (e) {} };
   let justDone = false; const foldOpen = new Set();
+  // sikkerhedskopier på telefonen (de sidste tre), så intet forsvinder uden vej tilbage
+  const BKEY = 'drv-backups';
+  const backups = () => { try { const l = JSON.parse(localStorage.getItem(BKEY)); return Array.isArray(l) ? l : []; } catch (e) { return []; } };
+  function backupNow(why) {
+    const entry = { t: Date.now(), why, data: localStorage.getItem(KEY) || '' }; if (!entry.data) return true;
+    for (let keep = 3; keep >= 1; keep--) { try { localStorage.setItem(BKEY, JSON.stringify([entry, ...backups()].slice(0, keep))); return true; } catch (e) { /* fuld: prøv med færre */ } }
+    return false;
+  }
+  const inHousehold = () => !!(window.Sync && window.Sync.state && window.Sync.state());
+  const dkDate = (t) => new Date(t).toLocaleString('da-DK', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const countOf = (d, k) => Object.keys((d && d[k]) || {}).length;
+  function addFrom(d) {
+    const got = { n: 0, skipped: 0, lister: 0 };
+    db.opskrifter ||= {}; db.lister ||= {}; db.egne ||= {};
+    Object.entries(d.egne || {}).forEach(([k, v]) => { if (!db.egne[k]) db.egne[k] = v; if (!catOf[k]) catOf[k] = v; });
+    Object.entries(d.opskrifter || {}).forEach(([k, v]) => { if (db.opskrifter[k]) got.skipped++; else { db.opskrifter[k] = JSON.parse(JSON.stringify(v)); got.n++; } });
+    Object.entries(d.lister || {}).forEach(([k, v]) => { if (!db.lister[k]) { db.lister[k] = JSON.parse(JSON.stringify(v)); got.lister++; } });
+    mergeOwn(); save(); return got;
+  }
+  const addMsg = (g) => (g.n || g.lister ? `Hentet ind: ${pl(g.n, 'opskrift', 'opskrifter')}${g.lister ? ` og ${pl(g.lister, 'fast liste', 'faste lister')}` : ''}.` : 'Der var ikke noget nyt at hente ind.') + (g.skipped ? ` ${pl(g.skipped, 'opskrift', 'opskrifter')} fandtes allerede og er ikke ændret.` : '');
   const allHandled = () => { const r = listItems().filter((x) => !isOpt(x)); return r.length > 0 && r.every((x) => W().ticks[x] >= 1 && W().ticks[x] <= 4); };
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   // ---------- profile: allergies and items the household never buys ----------
@@ -253,11 +273,11 @@
     el.innerHTML = `<span>${esc(text)}</span>${withUndo ? '<button type="button" class="toast__undo" data-toast-undo>Fortryd</button>' : ''}`;
     el.classList.add('is-on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('is-on'), 4000);
   }
-  function addAndShow(entries, set = false) {
+  function addAndShow(entries, set = false, extra = '') {
     const said = entries.map(([v, n]) => { const was = addItem(v, n, set); return was ? `${lower1(v)}, nu ${qtyOf(v)}` : `${n > 1 ? n + ' × ' : ''}${lower1(v)}`; });
     save(); buzz(); rerender();
     const inp = document.getElementById('addq'); if (inp) inp.focus({ preventScroll: true });
-    toast(`Lagt på listen: ${said.join(', ')}`, true);
+    toast(`Lagt på listen: ${said.join(', ')}${extra ? `. ${extra}` : ''}`, true);
     const row = main.querySelector(`[data-tick="${CSS.escape(entries[entries.length - 1][0])}"]`); row?.closest('.row')?.classList.add('is-new'); row?.scrollIntoView({ block: 'nearest' });
   }
   function renderAddList(q) {
@@ -272,16 +292,17 @@
   const NUM = { en: 1, et: 1, én: 1, ét: 1, to: 2, tre: 3, fire: 4, fem: 5, seks: 6, syv: 7, otte: 8, ni: 9, ti: 10, elleve: 11, tolv: 12, halv: 1, par: 2 };
   const UNITS = /^(liter|l|stk|stykker|styk|pakker|pakke|poser|pose|dåser|dåse|kilo|kg|gram|g|bakker|bakke|flasker|flaske|glas|ruller|rulle|bundter|bundt|af|med|noget|nogle|lidt|frisk|friske)$/;
   function parseSpoken(text) {
-    const parts = norm(text).replace(/\b(og så|og|samt|plus|så)\b/g, ',').split(',').map((x) => x.trim()).filter(Boolean);
-    const out = []; const unknown = [];
+    const parts = norm(String(text).replace(/[,;\n]+/g, ' og ')).replace(/\b(og så|og|samt|plus|så)\b/g, ',').split(',').map((x) => x.trim()).filter(Boolean);
+    const out = []; const unknown = []; const guess = [];
     parts.forEach((part) => {
       let ws = part.split(' ').filter((w) => !/^(øh|øhm|vi|skal|have|bruge|købe|lige|også|nej|vent|du|kan|jeg|tage|med|hjem)$/.test(w)); let n = 1;
       const num = ws.findIndex((w) => /^\d+$/.test(w) || NUM[w]); if (num > -1) { n = /^\d+$/.test(ws[num]) ? +ws[num] : NUM[ws[num]]; ws.splice(num, 1); }
       ws = ws.filter((w) => !UNITS.test(w)); const phrase = ws.join(' '); if (!phrase) return;
       const hit = findItems(phrase, 1)[0] || findItems(ws[ws.length - 1], 1)[0];
+      if (hit && !(norm(hit) === norm(phrase) || norm(hit).startsWith(norm(phrase)) || norm(hit).split(' ').some((w) => w.startsWith(norm(phrase)))) && findItems(phrase, 3).length > 1) guess.push([phrase, hit]);
       if (hit) { const prev = out.find((o) => o[0] === hit); if (prev) prev[1] = n; else out.push([hit, n]); } else unknown.push(phrase);
     });
-    return { out, unknown };
+    return { out, unknown, guess };
   }
   let rec = null;
   function dictate(btn) {
@@ -579,7 +600,7 @@
     const ps = items.length ? priceSum(items) : { n: 0, of: 0, sum: 0 };
     const head = `<div class="screen-head">${titleRow}${weekNav()}</div>
       <section class="summary" aria-label="Status for ${weekLabel()}"><div class="sumtop"><p class="progress"><b>${done}</b><span class="meta">af ${pl(req.length, 'vare', 'varer')} fundet${missing ? `, ${missing} ikke fundet` : ''}${nOpt ? `, ${nOpt} kan undværes` : ''}</span></p>${ps.n ? `<p class="sumprice"><b class="num">ca. ${kr(Math.round(ps.sum))}</b><a class="link" href="#/del?vis=priser">${ps.n < ps.of ? `${ps.n} af ${ps.of} med pris` : 'Om priserne'}</a></p>` : ''}</div>
-      <div class="bar" role="progressbar" aria-label="Fundet" aria-valuemin="0" aria-valuemax="${req.length}" aria-valuenow="${done}" aria-valuetext="${done} af ${req.length} fundet"><span style="--p:${req.length ? done / req.length : 0}"></span></div>${shopSel}<p class="summary__more no-print"><a class="btn btn--quiet btn--s" href="#/lister">Faste lister</a><a class="btn btn--quiet btn--s" href="#/frisk">Er den frisk?</a></p></section>`;
+      <div class="bar" role="progressbar" aria-label="Fundet" aria-valuemin="0" aria-valuemax="${req.length}" aria-valuenow="${done}" aria-valuetext="${done} af ${req.length} fundet"><span style="--p:${req.length ? done / req.length : 0}"></span></div>${shopSel}${window.Sync && window.Sync.badge ? window.Sync.badge() : ''}<p class="summary__more no-print"><a class="btn btn--quiet btn--s" href="#/lister">Faste lister</a><a class="btn btn--quiet btn--s" href="#/frisk">Er den frisk?</a></p></section>`;
     if (state === 'loading') return head.replace(/<b>\d+<\/b>/, '<b>0</b>').replace(/--p:[\d.]+/, '--p:0') + `<div aria-busy="true" aria-label="Henter listen">${'<span class="skel"><i></i><i></i></span>'.repeat(6)}</div>`;
     if (state === 'empty' || !items.length) return `<div class="screen-head">${titleRow}${weekNav()}</div><div class="empty"><h2>Listen er tom${db.week !== CUR_WEEK ? ` for ${weekLabel()}` : ''}</h2><p class="lead">Vælg ugens retter, så bygger listen sig selv. Eller skriv en vare i feltet nederst.</p><div class="actions"><a class="btn btn--primary" href="#/retter">Vælg retter</a><a class="btn btn--quiet" href="#/vaelg-ret">${icon.dice}<span>Vælg en ret for mig</span></a>${Object.keys(db.lister || {}).slice(0, 3).map((n) => `<button class="btn btn--quiet" type="button" data-loadlist="${esc(n)}">Brug ${esc(n)}</button>`).join('')}${Object.keys(db.lister || {}).length ? '' : '<a class="btn btn--quiet" href="#/lister">Lav en fast liste</a>'}</div></div>${composer()}`;
     const undoLine = undo ? `<p class="undo" role="status">${esc(undo.v)}: markering fjernet. <button class="link" type="button" data-undo>Fortryd</button></p>` : '';
@@ -748,6 +769,7 @@
           <a class="ing__open" href="#/kort/${slug(v)}">${im ? `<img class="ing__img" src="${esc(im.src)}" alt="" width="400" height="400" loading="lazy">` : '<span class="ing__img ing__img--none" aria-hidden="true"></span>'}<span class="row__txt"><span class="row__name">${esc(v)}${o && o.maengder[v] ? `<span class="amt">, ${esc(scaleAmt(o.maengder[v], f))}</span>` : ''}</span><span class="row__want">${c && c.p1 ? nb(c.p1) : im && kindText[im.kind] ? `${kindText[im.kind]}. Intet varekort endnu` : 'Intet varekort endnu'}</span></span></a>${c && c.p1 ? `<div class="ing__strip">${prioStrip(v, 'week', 'strip--s')}</div>` : ''}</li>`; }).join('')}</ul>
         ${window.OPSKRIFTER ? `<p class="meta">Fra skabet: ${esc(window.OPSKRIFTER.skab.join(', '))}.</p>` : ''}</section>
       ${o ? `<section class="section" aria-labelledby="how"><h2 id="how">Sådan gør I</h2>${(() => { const pre = Object.entries(TK).filter(([, x]) => x.alle && items.some((v) => x.alle.test(v))); return pre.length ? `<p class="pre">Før I går i gang: ${pre.map(([id, x]) => `<a class="howto" href="#/teknik/${id}?fra=${slug(d)}">${icon.play}${esc(x.navn)}</a>`).join(' ')}</p>` : ''; })()}<ol class="steps">${o.trin.map((t) => { const hit = Object.entries(TK).filter(([, x]) => x.match && x.match.test(t)).slice(0, 4); return `<li><span>${esc(t)}</span>${hit.length ? `<span class="howtos">${hit.map(([id, x]) => `<a class="howto" href="#/teknik/${id}?fra=${slug(d)}" aria-label="Se hvordan: ${esc(x.navn)}">${icon.play}${esc(x.navn)}</a>`).join('')}</span>` : ''}</li>`; }).join('')}</ol><p class="meta">Forslag til en almindelig opskrift. Skriv jeres egen version herunder.</p></section>` : ''}
+      ${o ? `<div class="actions section no-print"><button class="btn btn--quiet" type="button" data-sendrecipe="${esc(d)}">Send opskriften</button></div><p class="help" id="send-help" aria-live="polite"></p>` : ''}
       <div class="field section"><label for="dnote">Jeres noter til retten</label><textarea class="input" id="dnote" data-dnote="${esc(d)}" maxlength="600" placeholder="fx dobbelt portion, eller uden løg">${esc((db.dnote && db.dnote[d]) || '')}</textarea><p class="help" id="dnote-help" aria-live="polite"></p></div>
       ${img && !(db.dishFoto && db.dishFoto[d]) && (RB[d] || BB[d]) ? `<p class="credit">Foto: ${esc((RB[d] || BB[d]).credit)}</p>` : ''}
       <div class="dock no-print"><div class="dock__in"><button class="btn btn--primary" type="button" data-addish="${esc(d)}" ${buy ? '' : 'disabled'}>${on ? `Opdater listen, ${pl(buy, 'vare', 'varer')}` : `Læg på listen, ${pl(buy, 'vare', 'varer')}`}</button>${on ? `<button class="btn btn--quiet" type="button" data-rmdish="${esc(d)}">Fjern fra ugen</button>` : ''}</div></div>`;
@@ -1015,8 +1037,11 @@
         <p class="meta">En app kan ikke selv ringe, når den er lukket. Under Retter kan I lægge påmindelserne i telefonens kalender, så får I en rigtig alarm.</p></section>
       ${window.Sync ? window.Sync.section() : ''}
       <section class="section" id="p-data" aria-labelledby="pd"><h2 id="pd">Jeres data</h2>
-        <p class="meta">Alt ligger kun på denne telefon. Tag en kopi, så I ikke mister varekort, lister og opskrifter, eller send kopien til den anden telefon og hent den ind der.</p>
-        <div class="actions"><button class="btn btn--quiet" type="button" data-export>Gem en kopi</button><label class="btn btn--quiet">Hent en kopi ind<input type="file" accept="application/json,.json" class="visually-hidden" data-import></label></div>
+        <p class="meta">Alt ligger på denne telefon${inHousehold() ? ' og deles med jeres fælles liste' : ''}. Tag en kopi, så I ikke mister varekort, lister og opskrifter.</p>
+        <div class="actions"><button class="btn btn--quiet" type="button" data-export>Gem en kopi</button><label class="btn btn--primary">Hent opskrifter ind fra en kopi<input type="file" accept="application/json,.json" class="visually-hidden" data-import-add></label></div>
+        <p class="meta">Opskrifter og faste lister fra kopien lægges til jeres egne. Intet bliver slettet eller ændret.</p>
+        ${inHousehold() ? '<p class="meta"><b>Erstat alt med en kopi</b> er slået fra, fordi I deler liste. Det ville ændre listen på alle jeres telefoner. Vil I starte forfra, så forlad først den fælles liste her under Profil.</p>' : '<div class="actions"><label class="btn btn--quiet">Erstat alt med en kopi<input type="file" accept="application/json,.json" class="visually-hidden" data-import></label></div>'}
+        ${backups().length ? `<h3 class="nutri__h">Sikkerhedskopier på telefonen</h3><ul class="bklist">${backups().map((b, i) => { let d = {}; try { d = JSON.parse(b.data); } catch (e) {} return `<li><span><b>${esc(dkDate(b.t))}</b><small>${esc(b.why)}. ${pl(countOf(d, 'opskrifter'), 'opskrift', 'opskrifter')}, ${pl(countOf(d, 'lister'), 'fast liste', 'faste lister')}</small></span><span class="bklist__act"><button class="btn btn--quiet btn--s" type="button" data-bk-add="${i}">Hent opskrifter</button>${inHousehold() ? '' : `<button class="btn btn--quiet btn--s" type="button" data-bk-restore="${i}">Gendan alt</button>`}</span></li>`; }).join('')}</ul>` : ''}
         <p class="help" id="data-help" aria-live="polite"></p></section>
       <section class="section" id="p-varer" aria-labelledby="pv"><h2 id="pv">Jeres varer</h2>
         <p class="meta">Prio 1 for hver vare. Tryk på en vare for at ændre kortet, eller træk rundt i <a class="link" href="#/mine">Mine varer</a>.</p>
@@ -1474,11 +1499,22 @@
     if (e.target.matches('[data-listshop]')) { db.lister[e.target.dataset.listshop].butik = e.target.value; save(); toast(e.target.value ? `Listen er til ${e.target.value}.` : 'Listen er ikke bundet til en butik.'); return; }
     if (e.target.matches('#rf') && e.target.files && e.target.files[0]) { shrink(e.target.files[0]).then((d) => { pendingPhoto = d; const pv = document.getElementById('rf-prev'); if (pv) { pv.innerHTML = `<img src="${d}" alt="Det valgte billede" width="500" height="375">`; pv.hidden = false; } }).catch((er) => alertLine(er.message)); return; }
     if (e.target.matches('[data-import]') && e.target.files && e.target.files[0]) {
-      const h = document.getElementById('data-help');
-      e.target.files[0].text().then((t) => { const d = JSON.parse(t); if (!d || !d.weeks || !d.cards) throw new Error('bad');
-        if (!confirm('Erstat alt på denne telefon med kopien?')) return; localStorage.setItem(KEY, JSON.stringify(d)); location.reload(); })
+      const h = document.getElementById('data-help'); const inp = e.target;
+      if (inHousehold()) { h.textContent = 'Det kan ikke lade sig gøre, mens I deler liste. Brug "Hent opskrifter ind fra en kopi".'; inp.value = ''; return; }
+      inp.files[0].text().then((t) => { const d = JSON.parse(t); if (!d || !d.weeks || !d.cards) throw new Error('bad');
+        const mine = { o: countOf(db, 'opskrifter'), l: countOf(db, 'lister') };
+        if (!confirm(`Det her erstatter ALT på denne telefon.\n\nI har nu: ${pl(mine.o, 'egen opskrift', 'egne opskrifter')} og ${pl(mine.l, 'fast liste', 'faste lister')}.\nKopien har: ${pl(countOf(d, 'opskrifter'), 'opskrift', 'opskrifter')} og ${pl(countOf(d, 'lister'), 'fast liste', 'faste lister')}.\n\nVil I bare have opskrifterne fra kopien, så tryk Annullér og brug "Hent opskrifter ind".\n\nDer gemmes en sikkerhedskopi, som I kan hente tilbage under Profil.`)) { inp.value = ''; return; }
+        if (!backupNow('Før I erstattede alt med en kopi')) { if (!confirm('Der er ikke plads til en sikkerhedskopi. Erstat alligevel?')) { inp.value = ''; return; } }
+        localStorage.setItem(KEY, JSON.stringify(d)); location.reload(); })
         .catch(() => { h.textContent = 'Filen kunne ikke læses. Vælg en kopi, der er gemt fra Varevennen.'; });
       return;
+    }
+    if (e.target.matches('[data-import-add]') && e.target.files && e.target.files[0]) {
+      const h = document.getElementById('data-help'); const inp = e.target;
+      inp.files[0].text().then((t) => { const d = JSON.parse(t); if (!d || typeof d !== 'object' || (!d.opskrifter && !d.lister && !d.weeks)) throw new Error('bad');
+        backupNow('Før I hentede opskrifter ind'); const g = addFrom(d); rerender(); const hh = document.getElementById('data-help'); if (hh) hh.textContent = addMsg(g); toast(addMsg(g)); })
+        .catch(() => { h.textContent = 'Filen kunne ikke læses. Vælg en kopi, der er gemt fra Varevennen.'; });
+      inp.value = ''; return;
     }
     if (e.target.matches('[data-nutsw]')) { prof().naering = e.target.checked; save(); rerender(); document.getElementById('nutsw')?.focus({ preventScroll: true }); toast(e.target.checked ? 'Næring er slået til.' : 'Næring er slået fra.'); return; }
     if (e.target.matches('[data-withwant]')) { const t = document.getElementById('sharetext'); if (t) t.textContent = shareText(weekData(), e.target.checked); return; }
@@ -1490,6 +1526,18 @@
   let focusNext = false;
   // redraw the same screen in place: keep the scroll position, never jump
   const rerender = () => { const y = window.scrollY; focusNext = false; render(); window.scrollTo(0, y); };
+  // en liste indsat fra en besked (flere linjer) bliver til flere varer
+  document.addEventListener('paste', (e) => {
+    const t = e.target; if (!t || t.id !== 'addq') return;
+    const txt = ((e.clipboardData || window.clipboardData) && (e.clipboardData || window.clipboardData).getData('text')) || ''; if (!/\n/.test(txt.trim())) return;
+    e.preventDefault();
+    const lines = txt.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !/:$/.test(l) && !/^(retterne i|indkøb i|og derudover|til det skal)/i.test(l) && !/^ca\.?\s*[\d.,]+\s*kr/i.test(l))
+      .map((l) => l.replace(/^(?:[-•*–·]|\[[ xX]?\]|\d+[.)])\s*/, '').replace(/\s*\(.*\)\s*/g, ' ').replace(/\s+[–-]\s+.*$/, '').replace(/^(\d+)\s*[×x]\s*/i, '$1 ').replace(/,\s*\d[\d,.]*\s*(g|kg|ml|l|dl|cl|stk)\b.*$/i, '').trim()).filter(Boolean);
+    const { out, unknown } = parseSpoken(lines.join(', '));
+    const all = [...out, ...unknown.map((u) => [newItem(u), 1])];
+    if (!all.length) { t.value = txt.replace(/\s*\n\s*/g, ', '); return; }
+    addAndShow(all, true);
+  });
   // fold-ud i Profil huskes, så de ikke lukker sig, når siden tegnes igen
   document.addEventListener('toggle', (e) => { const d = e.target; if (d.classList && d.classList.contains('fold') && d.id) { if (d.open) foldOpen.add(d.id); else foldOpen.delete(d.id); } }, true);
   // billeder får en rolig pladsholder, til de er hentet
@@ -1536,6 +1584,19 @@
       h.textContent = `${pl(r.ing.length, 'ingrediens', 'ingredienser')} og ${pl(r.steps.length, 'trin', 'trin')}. Tjek felterne herunder, før du gemmer.`; f.rn.focus(); return; }
     const rr = e.target.closest('[data-resetrecipe]');
     if (rr) { const d = rr.dataset.resetrecipe; if (!confirm(`Brug den oprindelige opskrift for ${d}? Jeres ændringer forsvinder.`)) return; delete db.opskrifter[d]; OP[d] = OPBASE[d]; S.retter[d] = RETBASE[d]; save(); location.hash = `#/ret/${slug(d)}`; return; }
+    const snd = e.target.closest('[data-sendrecipe]');
+    if (snd) {
+      const d = snd.dataset.sendrecipe; const o = (db.opskrifter && db.opskrifter[d]) || OP[d]; const vs = (S.retter[d] || []); if (!o) return;
+      const text = [d, `Til ${o.personer || 4} personer${o.tid ? ` · Tid: ${tidLang(o.tid)}` : ''}`, '', 'Ingredienser', ...vs.map((v) => `${o.maengder && o.maengder[v] ? o.maengder[v] + ' ' : ''}${lower1(v)}`), '', 'Fremgangsmåde', ...(o.trin || []).map((t, i) => `${i + 1}. ${t}`), '', 'Fra Varevennen. Hent den ind under Retter, Skriv jeres egen, Indsæt en hel opskrift.'].join('\n');
+      const help = document.getElementById('send-help');
+      if (navigator.share) navigator.share({ title: d, text }).then(() => { if (help) help.textContent = 'Sendt.'; }).catch((err) => { if (err.name !== 'AbortError') navigator.clipboard?.writeText(text).then(() => { if (help) help.textContent = 'Kopieret. Sæt den ind i en besked.'; }); });
+      else (navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no'))).then(() => { if (help) help.textContent = 'Opskriften er kopieret. Sæt den ind i en besked.'; }).catch(() => { if (help) help.textContent = 'Kunne ikke kopiere. Hold på teksten og kopiér selv.'; });
+      return;
+    }
+    const bka = e.target.closest('[data-bk-add]');
+    if (bka) { const b = backups()[+bka.dataset.bkAdd]; try { const g = addFrom(JSON.parse(b.data)); rerender(); const hh = document.getElementById('data-help'); if (hh) hh.textContent = addMsg(g); toast(addMsg(g)); } catch (err) { const hh = document.getElementById('data-help'); if (hh) hh.textContent = 'Sikkerhedskopien kunne ikke læses.'; } return; }
+    const bkr = e.target.closest('[data-bk-restore]');
+    if (bkr) { if (inHousehold()) return; const b = backups()[+bkr.dataset.bkRestore]; if (!b || !confirm(`Gendan telefonen til ${dkDate(b.t)}? Det der er nu, bliver gemt som en sikkerhedskopi først.`)) return; backupNow('Før I gendannede'); const all = backups(); const pick = all.find((x) => x.t === b.t); localStorage.setItem(KEY, pick.data); location.reload(); return; }
     if (e.target.closest('[data-export]')) {
       const name = `varevennen-kopi-${new Date().toISOString().slice(0, 10)}.json`; const file = new File([JSON.stringify(db)], name, { type: 'application/json' });
       const h = document.getElementById('data-help');
@@ -1561,7 +1622,7 @@
     const ko = e.target.closest('[data-kost]');
     if (ko) { const pf = prof(); const k = ko.dataset.kost; pf.kost = (pf.kost || []).includes(k) ? pf.kost.filter((x) => x !== k) : [...(pf.kost || []), k]; save(); rerender(); main.querySelector(`[data-kost="${k}"]`)?.focus({ preventScroll: true }); return; }
     const al = e.target.closest('[data-allergi]');
-    if (al) { const id = al.dataset.allergi; const pf = prof(); pf.allergi = pf.allergi.includes(id) ? pf.allergi.filter((x) => x !== id) : [...pf.allergi, id]; save(); rerender(); main.querySelector(`[data-allergi="${id}"]`)?.focus({ preventScroll: true }); const a = ALLERGENER.find((x) => x.id === id); const gone = a.varer.filter((v) => blockOf(v)); alertLine(pf.allergi.includes(id) ? `${a.navn} valgt.${gone.length ? ` Taget af listen: ${gone.join(', ')}.` : ''}` : `${a.navn} fjernet.`); return; }
+    if (al) { const id = al.dataset.allergi; const pf = prof(); const was = new Set(listItems()); pf.allergi = pf.allergi.includes(id) ? pf.allergi.filter((x) => x !== id) : [...pf.allergi, id]; save(); const now = new Set(listItems()); const leftList = [...was].filter((x) => !now.has(x)); const cameBack = [...now].filter((x) => !was.has(x)); rerender(); if (leftList.length) toast(`${pl(leftList.length, 'vare', 'varer')} taget af listen: ${leftList.map(lower1).join(', ')}.`); else if (cameBack.length) toast(`${pl(cameBack.length, 'vare', 'varer')} tilbage på listen: ${cameBack.map(lower1).join(', ')}.`); main.querySelector(`[data-allergi="${id}"]`)?.focus({ preventScroll: true }); const a = ALLERGENER.find((x) => x.id === id); const gone = a.varer.filter((v) => blockOf(v)); alertLine(pf.allergi.includes(id) ? `${a.navn} valgt.${gone.length ? ` Taget af listen: ${gone.join(', ')}.` : ''}` : `${a.navn} fjernet.`); return; }
     const fp = e.target.closest('[data-film-play]');
     if (fp) { const film = main.querySelector('[data-film]'); const i = +film.dataset.i; const n = film.querySelectorAll('.film__frame').length; if (fp.getAttribute('aria-pressed') === 'true') filmGo(i, false); else filmGo(film.dataset.ended ? 0 : i, true); return; }
     const fst = e.target.closest('[data-film-step]');
@@ -1747,8 +1808,9 @@
       const q = form.q.value; if (!q.trim()) return;
       const sel = document.querySelector('#addlist [aria-selected="true"]');
       if (sel) { sel.click(); return; }
-      const { out, unknown } = parseSpoken(q);
-      if (out.length && !unknown.length) { addAndShow(out, true); return; }
+      const { out, unknown, guess } = parseSpoken(q);
+      if (out.length === 1 && guess.length === 1 && !unknown.length) { toast(`Hvilken slags ${guess[0][0]}? Vælg et af forslagene, eller tilføj den som ny vare.`); renderAddList(q); return; }
+      if (out.length && !unknown.length) { addAndShow(out, true, guess.length ? `Gættede: ${guess.map(([p, h]) => `${p} blev til ${lower1(h)}`).join(', ')}` : ''); return; }
       const hit = findItems(q, 1)[0];
       addAndShow([[hit && norm(hit) === norm(q) ? hit : newItem(q), 1]]); return;
     }
@@ -1815,7 +1877,7 @@
   }
   mergeOwn(); relabel(); autofill(); save();
   // the intro, once (tests run with ?intro=0)
-  if (!db.introSet && !/[?&]intro=0/.test(location.search) && !navigator.webdriver) setTimeout(showIntro, 300);
+  if (!db.introSet && !/[?&]intro=0/.test(location.search) && !navigator.webdriver && !/^#\/join/.test(location.hash)) setTimeout(showIntro, 300);
   if (/[?&]intro=1/.test(location.search)) setTimeout(showIntro, 300);
   // efter en opdatering: vis det nye én gang (nye brugere ser introduktionen i stedet)
   if (!db.introSet && NYT[0] && !db.nytSet) { db.nytSet = NYT[0].id; save(); }
@@ -1834,6 +1896,7 @@
   // the shared list (sync.js) talks to the app through this
   window.DRV_APP = {
     db: () => db, save, back, toast,
+    backup: backupNow,
     afterRemote: () => { mergeOwn(); Object.values(db.weeks).forEach((w) => { Object.assign(w, { ...blankWeek(), ...w }); w.dishes = (w.dishes || []).filter((d) => S.retter[d]); }); relabel(); autofill(); },
     refresh: () => { const a = document.activeElement; if (a && a.matches && a.matches('input, textarea, select') && main.contains(a)) return; rerender(); }
   };

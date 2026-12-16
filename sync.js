@@ -52,6 +52,8 @@
     walk(o, []); return out;
   }
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // lister, hvor rækkefølgen betyder noget (opskriftens trin): fletning pr. plads, aldrig som mængde
+  const ordered = (p) => /(^|\u0001)trin$/.test(p);
   const setPath = (root, path, v) => { let o = root; for (let i = 0; i < path.length - 1; i++) { if (!isObj(o[path[i]])) o[path[i]] = {}; o = o[path[i]]; } o[path[path.length - 1]] = v; };
   const getPath = (root, path) => { let o = root; for (const k of path) { if (!isObj(o) || !(k in o)) return undefined; o = o[k]; } return o; };
   const delPath = (root, path) => { let o = root; for (let i = 0; i < path.length - 1; i++) { if (!isObj(o) || !isObj(o[path[i]])) return; o = o[path[i]]; } if (isObj(o)) delete o[path[path.length - 1]]; };
@@ -60,7 +62,7 @@
   // what changed between two flat maps (b = older)
   function changes(a, b) {
     const ch = [];
-    for (const [p, v] of a) { const o = b.get(p); if (o === undefined) { ch.push(strArr(v) ? { p, k: 'add', v: [...v] } : { p, k: 'set', v: val(v) }); continue; } if (same(o, v)) continue; if (strArr(v) && strArr(o)) { const add = v.filter((x) => !o.includes(x)), rem = o.filter((x) => !v.includes(x)); if (add.length) ch.push({ p, k: 'add', v: add }); if (rem.length) ch.push({ p, k: 'rem', v: rem }); } else ch.push({ p, k: 'set', v: val(v) }); }
+    for (const [p, v] of a) { const o = b.get(p); if (o === undefined) { ch.push(strArr(v) && !ordered(p) ? { p, k: 'add', v: [...v] } : { p, k: 'set', v: val(v) }); continue; } if (same(o, v)) continue; if (strArr(v) && strArr(o) && ordered(p)) ch.push({ p, k: 'ord', v: [...v], b: [...o] }); else if (strArr(v) && strArr(o)) { const add = v.filter((x) => !o.includes(x)), rem = o.filter((x) => !v.includes(x)); if (add.length) ch.push({ p, k: 'add', v: add }); if (rem.length) ch.push({ p, k: 'rem', v: rem }); } else ch.push({ p, k: 'set', v: val(v) }); }
     for (const [p] of b) if (!a.has(p)) ch.push({ p, k: 'del' });
     return ch;
   }
@@ -69,11 +71,22 @@
       const path = c.p.split(SEP);
       if (c.k === 'set') setPath(root, path, clone(c.v));
       else if (c.k === 'del') delPath(root, path);
+      else if (c.k === 'ord') { const cur = getPath(root, path); if (Array.isArray(cur) && cur.length === c.b.length && c.v.length === c.b.length) { const nx = [...cur]; c.v.forEach((x, i) => { if (x !== c.b[i]) nx[i] = x; }); setPath(root, path, nx); } else setPath(root, path, [...c.v]); }
       else { let cur = getPath(root, path); if (!Array.isArray(cur)) cur = []; cur = c.k === 'add' ? [...cur, ...c.v.filter((x) => !cur.includes(x))] : cur.filter((x) => !c.v.includes(x)); setPath(root, path, cur); }
     });
     return root;
   }
   const filtered = (o) => { const f = {}; flat(o).forEach((v, p) => setPath(f, p.split(SEP), val(v))); return f; };
+
+  // kort besked om, hvad der kom fra den anden telefon
+  function summary(chs) {
+    const n = { t: 0, d: 0, x: 0, o: 0, k: 0 };
+    const rec = new Set(); chs.forEach((c) => { const p = c.p.split(SEP), m = Array.isArray(c.v) ? c.v.length : 1; if (p[0] === 'weeks') { if (p[2] === 'ticks') n.t++; else if (p[2] === 'dishes') n.d += m; else n.x++; } else if (p[0] === 'opskrifter') rec.add(p[1]); else n.k++; }); n.o = rec.size;
+    const pl = (k, a, b) => `${k} ${k === 1 ? a : b}`; const parts = [];
+    if (n.t) parts.push(pl(n.t, 'flueben', 'flueben')); if (n.d) parts.push(`ændret i ugens retter`); if (n.x) parts.push(pl(n.x, 'vare ændret', 'varer ændret')); if (n.o) parts.push(pl(n.o, 'opskrift', 'opskrifter')); if (n.k) parts.push('varekort og indstillinger');
+    return parts.join(', ') || 'noget nyt';
+  }
+  const badge = () => { const st = state(); if (!st || !cfg()) return ''; return `<a class="syncline no-print" href="#/profil?vis=p-sync"><span class="syncline__dot${status.ok ? '' : ' is-off'}" aria-hidden="true"></span><span>Fælles liste</span><span class="meta" data-sync-status>${esc(status.text || 'Forbundet')}</span></a>`; };
 
   // ---- one synchronisation
   let busy = false, again = false, timer = 0, poll = 0, applying = false;
@@ -107,7 +120,7 @@
         if (live.length) { applying = true; try { applyChanges(App().db(), live); App().afterRemote(); App().save(true); got = live.length; } finally { applying = false; } }
         setState({ ...st, base: clone(final), rev, last: Date.now() });
         setStatus(`Synkroniseret kl. ${hhmm()}`);
-        if (got) { App().refresh(); App().toast('Opdateret fra den anden telefon'); }
+        if (got) { App().refresh(); App().toast(`Opdateret fra den anden telefon: ${summary(live)}.`); }
         break;
       }
     } catch (e) {
@@ -118,7 +131,7 @@
   function touch() { if (applying || !state() || !cfg()) return; clearTimeout(timer); timer = setTimeout(run, 1200); }
   function start() {
     clearInterval(poll); if (!state() || !cfg()) return;
-    poll = setInterval(() => { if (!document.hidden && navigator.onLine !== false) run(); }, 12000);
+    poll = setInterval(() => { if (!document.hidden && navigator.onLine !== false) run(); }, 6000);
     run();
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) run(); });
@@ -133,7 +146,7 @@
     const code = prettyCode(codeRaw); if (normCode(code).length < 16) throw new Error('kort');
     const row = await rpc('drv_hent', { p_id: await idOf(code) });
     if (!row || !row.data || !Object.keys(row.data).length) throw new Error('findes ikke');
-    try { localStorage.setItem(BACKUP_KEY, localStorage.getItem(KEY) || ''); } catch (e) { /* ignore */ }
+    try { localStorage.setItem(BACKUP_KEY, localStorage.getItem(KEY) || ''); } catch (e) { /* ignore */ } try { App().backup && App().backup('Før I sluttede jer til den fælles liste'); } catch (e) { /* ignore */ }
     const mine = App().db(); const next = { ...clone(row.data) };
     EXCLUDE.forEach((k) => { if (mine[k] !== undefined) next[k] = mine[k]; });
     localStorage.setItem(KEY, JSON.stringify(next));
@@ -184,6 +197,6 @@
     } catch (err) { help('Noget gik galt. Prøv igen.'); }
   });
 
-  window.Sync = { section, joinPage, touch, start, create, join, leave, state, cfg, run, prettyCode, _flat: flat, _changes: changes, _apply: applyChanges };
+  window.Sync = { badge, section, joinPage, touch, start, create, join, leave, state, cfg, run, prettyCode, _flat: flat, _changes: changes, _apply: applyChanges };
   window.addEventListener('load', () => setTimeout(start, 800));
 })();

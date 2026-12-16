@@ -1,6 +1,13 @@
 // "Nyt i appen": vises én gang, når appen er blevet opdateret. Nyeste først. Ny post = nyt id.
 // Skriv for den, der bruger appen, ikke for udvikleren. Højst 3-4 punkter pr. post.
 window.NYT = [
+  { id: '2026-12-16a', dato: '16. dec.', titel: 'Tryg deling og bedre indtastning',
+    punkter: [
+      { h: 'Sikker kopi', p: 'Hent opskrifter ind fra en kopi uden at miste noget. Der gemmes altid en sikkerhedskopi, som I kan hente tilbage under Profil.', href: '#/profil?vis=p-data' },
+      { h: 'Send en opskrift', p: 'Tryk Send opskriften nederst på en opskrift. Modtageren indsætter teksten under Skriv jeres egen.' },
+      { h: 'Fælles liste', p: 'Opskriftens trin flettes rigtigt, listen opdaterer hurtigere, og Indkøb viser, om I er forbundet.' },
+      { h: 'Indsæt en liste', p: 'Indsæt en hel liste fra en besked i Tilføj vare, så bliver hver linje til en vare. Appen siger, når den gætter.' }
+    ] },
   { id: '2026-12-15a', dato: '15. dec.', titel: 'En lille afslutning og en roligere Profil',
     punkter: [
       { h: 'Så er I færdige', p: 'Når alt på listen er fundet, får I en besked med, hvad der blev fundet og ca. hvad det kostede. Herfra kan I planlægge næste uge.', href: '#/indkob' },
