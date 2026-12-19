@@ -442,6 +442,15 @@
     return out.sort((a, b) => a.idx - b.idx);
   }
   function whenWord(wk, idx, now = new Date()) { const d = dayDate(wk, idx); const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()); const diff = Math.round((d - t0) / 864e5); return diff === 0 ? 'i dag' : diff === 1 ? 'i morgen' : DAYS[idx].toLowerCase(); }
+  function prepNote(d, items, n, persons) {
+    if (n < 2) return '<p class="meta prepnote">Skal I have rester til flere dage? Vælg flere dage, så passer mængderne.</p>';
+    const fish = items.some((v) => /laks|torsk|fisk|rejer|tun|sild|makrel/i.test(v));
+    const keep = fish ? 'Fisk holder sig 1 til 2 dage i køleskabet.' : 'Maden holder sig cirka 3 til 4 dage i køleskabet.';
+    const long = (fish && n > 2) || n > 4;
+    const p = W().plan ? W().plan[d] : undefined;
+    const span = p != null && p + n - 1 <= 6 ? ` I spiser den ${DAYS[p].toLowerCase()} til ${DAYS[p + n - 1].toLowerCase()}.` : '';
+    return `<p class="prepnote"><b>${persons * n} portioner i alt.</b>${span} ${keep}${long ? ' Frys det, I ikke spiser inden for et par dage. Det er en tommelfingerregel, ikke et officielt råd.' : ' Køl maden hurtigt ned og varm den helt igennem, før I spiser den.'}</p>`;
+  }
   function thawBanner() {
     const due = dueReminders(); if (!due.length) return '';
     return `<section class="remind" role="region" aria-labelledby="rmh"><h2 id="rmh">${icon.bell}<span>Tag kødet op</span></h2><ul>${due.map((r) => { const notBought = r.meats.filter((v) => !r.bought.includes(v)); return `<li><div><b>${esc(r.meats.map(lower1).join(', '))}</b><span class="meta">til ${esc(r.dish)} ${esc(whenWord(r.wk, r.idx))}${notBought.length ? `. Ikke markeret som købt: ${esc(notBought.map(lower1).join(', '))}` : ''}</span></div><button class="btn btn--quiet btn--s" type="button" data-thawed="${esc(r.wk + '|' + r.dish)}">Taget op</button></li>`; }).join('')}</ul></section>`;
@@ -774,13 +783,13 @@
   const kindText = { eksempel: 'Eksempel på produkt', illustration: 'Illustration' };
   function ret(d) {
     const o = OP[d]; const items = S.retter[d] || [];
-    const basePers = (o && o.personer) || 4; const persons = (db.port && db.port[d]) || basePers; const f = persons / basePers; const skip = new Set((W().skip && W().skip[d]) || []); const on = W().dishes.includes(d);
+    const basePers = (o && o.personer) || 4; const persons = (db.port && db.port[d]) || basePers; const prepD = Math.min(5, Math.max(1, (db.prep && db.prep[d]) || 1)); const f = persons * prepD / basePers; const skip = new Set((W().skip && W().skip[d]) || []); const on = W().dishes.includes(d);
     if (!items.length) return `${back('#/retter', 'Retter')}<div class="empty"><h2>Retten findes ikke</h2><a class="btn btn--primary" href="#/retter">Til retterne</a></div>`;
     const buy = items.filter((v) => !skip.has(v)).length;
     const img = dishImg(d);
     return `${back('#/retter', 'Retter')}
       ${img ? `<figure class="dish__hero"><img src="${esc(img)}" alt="${esc(d)}" width="500" height="375"></figure>` : ''}
-      <div class="screen-head"><h1 tabindex="-1">${esc(d)}</h1>${o ? `<div class="portions"><span class="label">Personer</span><span class="stepper" role="group" aria-label="Antal personer"><button class="iconbtn" type="button" data-port="-1" data-dish-name="${esc(d)}" aria-label="Færre personer" ${persons <= 1 ? 'disabled' : ''}>${icon.minus}</button><output class="stepper__n" aria-live="polite">${persons}</output><button class="iconbtn" type="button" data-port="1" data-dish-name="${esc(d)}" aria-label="Flere personer" ${persons >= 20 ? 'disabled' : ''}>${icon.plus}</button></span>${o.tid ? `<span class="meta">Tid: ${esc(tidLang(o.tid))}</span>` : ''}</div>` : ''}${W().dishes.includes(d) ? `<div class="chaptersel no-print"><label for="daysel">Dag i ${weekLabel()}</label><select class="input" id="daysel" data-plan="${esc(d)}">${dayOptions(db.week, W().plan ? W().plan[d] : undefined)}</select></div>` : ''}<div class="chaptersel no-print"><label for="emnesel">Kapitel</label><select class="input" id="emnesel" data-emne="${esc(d)}">${emner().map((e) => `<option ${emneOf(d) === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></div>${o ? `<p><a class="link" href="#/ny-opskrift?ret=${slug(d)}">${db.opskrifter && db.opskrifter[d] ? 'Ret opskriften' : 'Lav jeres egen udgave'}</a></p>` : ''}</div>
+      <div class="screen-head"><h1 tabindex="-1">${esc(d)}</h1>${o ? `<div class="portions"><span class="label">Personer</span><span class="stepper" role="group" aria-label="Antal personer"><button class="iconbtn" type="button" data-port="-1" data-dish-name="${esc(d)}" aria-label="Færre personer" ${persons <= 1 ? 'disabled' : ''}>${icon.minus}</button><output class="stepper__n" aria-live="polite">${persons}</output><button class="iconbtn" type="button" data-port="1" data-dish-name="${esc(d)}" aria-label="Flere personer" ${persons >= 20 ? 'disabled' : ''}>${icon.plus}</button></span><span class="label">Dage</span><span class="stepper" role="group" aria-label="Lav til så mange dage"><button class="iconbtn" type="button" data-prepd="-1" data-dish-name="${esc(d)}" aria-label="Færre dage" ${prepD <= 1 ? 'disabled' : ''}>${icon.minus}</button><output class="stepper__n" aria-live="polite">${prepD}</output><button class="iconbtn" type="button" data-prepd="1" data-dish-name="${esc(d)}" aria-label="Flere dage" ${prepD >= 5 ? 'disabled' : ''}>${icon.plus}</button></span>${o.tid ? `<span class="meta">Tid: ${esc(tidLang(o.tid))}</span>` : ''}</div>${prepNote(d, items, prepD, persons)}` : ''}${W().dishes.includes(d) ? `<div class="chaptersel no-print"><label for="daysel">Dag i ${weekLabel()}</label><select class="input" id="daysel" data-plan="${esc(d)}">${dayOptions(db.week, W().plan ? W().plan[d] : undefined)}</select></div>` : ''}<div class="chaptersel no-print"><label for="emnesel">Kapitel</label><select class="input" id="emnesel" data-emne="${esc(d)}">${emner().map((e) => `<option ${emneOf(d) === e ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select></div>${o ? `<p><a class="link" href="#/ny-opskrift?ret=${slug(d)}">${db.opskrifter && db.opskrifter[d] ? 'Ret opskriften' : 'Lav jeres egen udgave'}</a></p>` : ''}</div>
       <p class="photo-row no-print">${photoPick('dish', d, 0, !!(db.dishFoto && db.dishFoto[d]), 'Eget foto af retten')}</p>
       ${nutOn() && dishNut(d) ? `<section class="section" aria-label="Næring">${nutBlock(dishNut(d))}</section>` : ''}
       <section class="section" aria-labelledby="ing"><h2 id="ing">Det skal I bruge</h2><p class="meta">Fjern fluebenet ved det, I har hjemme. Træk mærkerne for at bytte om i ${weekLabel()}.</p>
@@ -1597,6 +1606,8 @@
   main.addEventListener('click', (e) => {
     const opt = e.target.closest('[data-add], [data-add-new]');
     if (opt) { const v = opt.dataset.add || newItem(opt.dataset.addNew); addAndShow([[v, 1]]); return; }
+    const pdd = e.target.closest('[data-prepd]');
+    if (pdd) { const d = pdd.dataset.dishName; db.prep ||= {}; db.prep[d] = Math.max(1, Math.min(5, ((db.prep[d]) || 1) + +pdd.dataset.prepd)); save(); rerender(); main.querySelector(`[data-prepd="${pdd.dataset.prepd}"]:not([disabled])`)?.focus({ preventScroll: true }); alertLine(`${db.prep[d]} ${db.prep[d] === 1 ? 'dag' : 'dage'}.`); return; }
     const pb = e.target.closest('[data-port]');
     if (pb) { const d = pb.dataset.dishName; const o = OP[d]; const base = (o && o.personer) || 4; db.port ||= {}; db.port[d] = Math.max(1, Math.min(20, ((db.port[d]) || base) + +pb.dataset.port)); save(); rerender(); main.querySelector(`[data-port="${pb.dataset.port}"]:not([disabled])`)?.focus({ preventScroll: true }); alertLine(`${db.port[d]} personer.`); return; }
     const ll = e.target.closest('[data-loadlist]');

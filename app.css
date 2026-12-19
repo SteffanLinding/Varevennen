@@ -1053,3 +1053,7 @@ main a.link { display: inline-block; padding-block: 0.7em; }
 .sumprice .link, .sumprice small { white-space: normal; }
 .newitem { display: grid; gap: var(--space-2xs); margin-top: var(--space-xs); }
 .boot { display: grid; gap: var(--space-xs); padding-top: var(--space-lg); }
+
+/* Mealprep: dage */
+.portions .label + .stepper + .label { margin-left: var(--space-sm); }
+.prepnote { margin: var(--space-xs) 0 0; max-width: 60ch; }
