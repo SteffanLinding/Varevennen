@@ -922,7 +922,8 @@
   const offCache = {};
   async function offLookup(ean) {
     const slot = () => document.getElementById('off-slot'); const el = slot(); if (!el || byEan[ean]) return;
-    const show = (o) => { const s = slot(); if (!s || !o) return; s.textContent = `Open Food Facts siger: ${[o.brands && o.brands.split(',')[0], o.product_name, o.quantity].filter(Boolean).join(', ')}.`; const sel = document.getElementById('teachsel'); const g = sel && o.product_name ? findItems(o.product_name, 3) : []; if (g.length && !sel.querySelector('optgroup[label="Forslag"]')) sel.insertAdjacentHTML('afterbegin', `<optgroup label="Forslag">${g.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('')}</optgroup>`); };
+    const show = (o) => { const s = slot(); if (!s || !o) return; s.textContent = `Open Food Facts siger: ${[o.brands && o.brands.split(',')[0], o.product_name, o.quantity].filter(Boolean).join(', ')}.`; if (o.product_name && !byEan[ean] && !Object.values(db.cards).some((c) => [1, 2, 3].some((k) => c['ean' + k] === ean))) { const nm = o.product_name.trim().replace(/^./, (c) => c.toUpperCase()).slice(0, 80); s.insertAdjacentHTML('beforeend', `<span class="newitem"><button class="btn btn--primary btn--wide" type="button" data-newfromscan="${esc(ean)}" data-nfs-name="${esc(nm)}" data-nfs-brand="${esc((o.brands || '').split(',')[0].trim())}" data-nfs-size="${esc(o.quantity || '')}">Tilføj “${esc(nm)}” som ny vare</button><small class="meta">Den kommer på listen med stregkoden gemt som prio 1.</small></span>`); }
+      const sel = document.getElementById('teachsel'); const g = sel && o.product_name ? findItems(o.product_name, 3) : []; if (g.length && !sel.querySelector('optgroup[label="Forslag"]')) sel.insertAdjacentHTML('afterbegin', `<optgroup label="Forslag">${g.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('')}</optgroup>`); };
     if (offCache[ean]) return show(offCache[ean]);
     el.innerHTML = '<span class="spin" aria-hidden="true"></span>Slår varen op…';
     try {
@@ -1785,6 +1786,10 @@
     if (f) { const v = decodeURIComponent(location.hash.split('/')[2]); W().ticks[v] = +f.dataset.found; undo = null; buzz(); save(); rerender(); document.querySelector(`[data-found="${f.dataset.found}"]`)?.focus({ preventScroll: true }); return; }
     const fs = e.target.closest('[data-found-scan]');
     if (fs) { const v = fs.dataset.vare; W().ticks[v] = +fs.dataset.foundScan; if (!onList(v)) { W().extra[v] = 1; } buzz(); save(); location.hash = '#/indkob'; return; }
+    const nfs = e.target.closest('[data-newfromscan]');
+    if (nfs) { const ean = nfs.dataset.newfromscan; const v = newItem(nfs.dataset.nfsName); const c = (db.cards[v] ||= { rule: 'naermeste' });
+      if (![1, 2, 3].some((k) => c['ean' + k] === ean)) placeAt(c, 1, { navn: nfs.dataset.nfsName, maerke: nfs.dataset.nfsBrand, maengde: nfs.dataset.nfsSize, ean }); delete c.auto;
+      const was = addItem(v, 1, true); save(); buzz(); location.hash = '#/indkob'; setTimeout(() => toast(was ? `${v} stod allerede på listen. Stregkoden er gemt på kortet.` : `Lagt på listen: ${lower1(v)}. Stregkoden er gemt.`, !was), 80); return; }
     const tch = e.target.closest('[data-teach]');
     if (tch) { const v = tch.dataset.vare || document.getElementById('teachsel')?.value; if (!v) { alertLine('Vælg først, hvilken vare det er.'); document.getElementById('teachsel')?.focus(); return; } const n = +tch.dataset.teach; const c = (db.cards[v] ||= { rule: 'naermeste' }); const p = byEan[tch.dataset.ean];
       [1, 2, 3].forEach((k) => { if (c['ean' + k] === tch.dataset.ean) { c['ean' + k] = ''; c['p' + k] = ''; } });
