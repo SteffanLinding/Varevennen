@@ -120,7 +120,26 @@
   const listItems = () => [...new Set([...fromDishes(), ...Object.keys(W().extra || {})])];
   // portions: persons x days / the recipe's own persons; a package count of 2 when a dish is scaled to double
   const dishFactor = (d) => { const o = (window.OPSKRIFTER && window.OPSKRIFTER.opskrifter || {})[d]; const base = (o && o.personer) || 4; const pers = (db.port && db.port[d]) || base; const days = Math.min(5, Math.max(1, (db.prep && db.prep[d]) || 1)); return pers * days / base; };
-  const autoQty = (v) => { let n = 1; W().dishes.forEach((d) => { if (needOf(d).includes(v)) n = Math.max(n, Math.ceil(dishFactor(d) - 0.001)); }); return n; };
+  // grams (or ml) a week's dishes need of an item, only when every amount is a weight or volume; else null
+  const MASSU = /^(g|gram|kg|dl|l|liter|ml|spsk|tsk)$/;
+  const massOf = (amt, v) => { const m = String(amt || '').toLowerCase().replace(',', '.').match(/(\d+(?:\.\d+)?)\s*(?:\/\s*\d+)?(?:\s*-\s*\d+(?:\.\d+)?)?\s*([a-zæøå]+)?/); return m && m[2] && MASSU.test(m[2]) ? gramsOf(amt, v) : null; };
+  function needG(v) {
+    let sum = 0, any = false;
+    for (const d of W().dishes) {
+      if (!needOf(d).includes(v)) continue;
+      const o = (window.OPSKRIFTER && window.OPSKRIFTER.opskrifter || {})[d] || (db.opskrifter && db.opskrifter[d]); const am = o && o.maengder && o.maengder[v];
+      const g = am ? massOf(am, v) : null; if (g == null) return null;
+      sum += g * dishFactor(d); any = true;
+    }
+    return any ? sum : null;
+  }
+  const packG = (v) => { const c = card(v); const p = c && prodOf(c, 1); return p && p.maengde ? massOf(p.maengde, v) : null; };
+  const fmtG = (g) => (g >= 1000 ? `${(Math.round(g / 100) / 10).toLocaleString('da-DK')} kg` : `${Math.round(g / 10) * 10 || Math.round(g)} g`);
+  const autoQty = (v) => {
+    const g = needG(v), pk = packG(v);
+    if (g != null && pk) return Math.max(1, Math.ceil(g / pk - 0.15));
+    let n = 1; W().dishes.forEach((d) => { if (needOf(d).includes(v)) n = Math.max(n, Math.ceil(dishFactor(d) - 0.001)); }); return n;
+  };
   const qtyOf = (v) => (W().qty && W().qty[v]) || autoQty(v);
   const onList = (v) => listItems().includes(v);
   // − n + : extra items can go to 0 (off the list); items from a dish stay at 1 or more
@@ -656,7 +675,7 @@
       const q = qtyOf(v); const open = qtyOpen === v; const fromD = fromDishes().has(v);
       return `<li class="row${open ? ' is-qty' : ''}${isOpt(v) ? ' is-opt' : ''}"${t ? ' data-done' : ''}${t === 4 ? ' data-miss' : ''}>
         <button class="row__tick no-print" type="button" data-tick="${esc(v)}" data-p="${best}" aria-label="${label}">${shown === 'want' ? `<span class="mark" data-p="want" aria-hidden="true">${ghost}</span>` : mark(shown)}</button>
-        <a class="row__open" draggable="false" href="#/kort/${slug(v)}" data-swipe="${esc(v)}" data-prios="${prios.join(',')}"${prios.length > 1 ? ` aria-describedby="swipe-help"` : ''}>${hasCard ? thumb(imgOf(c, best), 'row__img') : itemImg(v, true) ? `<img class="row__img" src="${esc(itemImg(v, true).src)}" alt="" width="400" height="400" loading="lazy">` : ''}<span class="row__txt"><span class="row__name">${esc(v)}${qtyOf(v) > 1 ? `<span class="qty"> × ${qtyOf(v)}</span>` : ''}</span>${want}${!fromDishes().has(v) ? '<span class="row__want">Ekstra vare</span>' : ''}${isOpt(v) ? '<span class="badge badge--opt">Kan undværes</span>' : ''}${noteOf(v) ? `<span class="row__note">${esc(noteOf(v))}</span>` : ''}</span>${priceOf(v) ? `<span class="row__price num" title="${esc(priceOf(v).label)}">${priceOf(v).kind === 'ca' ? 'ca. ' : ''}${kr(priceOf(v).n * qtyOf(v))}</span>` : ''}</a>
+        <a class="row__open" draggable="false" href="#/kort/${slug(v)}" data-swipe="${esc(v)}" data-prios="${prios.join(',')}"${prios.length > 1 ? ` aria-describedby="swipe-help"` : ''}>${hasCard ? thumb(imgOf(c, best), 'row__img') : itemImg(v, true) ? `<img class="row__img" src="${esc(itemImg(v, true).src)}" alt="" width="400" height="400" loading="lazy">` : ''}<span class="row__txt"><span class="row__name">${esc(v)}${qtyOf(v) > 1 ? `<span class="qty"> × ${qtyOf(v)}</span>` : ''}</span>${want}${needG(v) != null && fromDishes().has(v) ? `<span class="row__want row__need">Skal bruge ca. ${fmtG(needG(v))}${packG(v) ? `, pakken er ${fmtG(packG(v))}` : ''}</span>` : ''}${!fromDishes().has(v) ? '<span class="row__want">Ekstra vare</span>' : ''}${isOpt(v) ? '<span class="badge badge--opt">Kan undværes</span>' : ''}${noteOf(v) ? `<span class="row__note">${esc(noteOf(v))}</span>` : ''}</span>${priceOf(v) ? `<span class="row__price num" title="${esc(priceOf(v).label)}">${priceOf(v).kind === 'ca' ? 'ca. ' : ''}${kr(priceOf(v).n * qtyOf(v))}</span>` : ''}</a>
         <button class="row__qty no-print" type="button" data-qtyopen="${esc(v)}" aria-expanded="${open}" aria-label="Antal ${esc(v)}: ${q}. Tryk for at ændre">${q > 1 ? `× ${q}` : q}</button>
         ${open ? `<div class="qtybar no-print" role="group" aria-label="Vælg antal ${esc(v)}"><button type="button" data-setqty="${q - 1}" data-vare="${esc(v)}" aria-label="Én mindre, ${q - 1}" ${q <= 1 && fromD ? 'disabled' : ''}>${icon.minus}</button>${[...(fromD ? [] : [0]), 1, 2, 3, 4].map((n) => `<button type="button" data-setqty="${n}" data-vare="${esc(v)}" aria-pressed="${n === q}">${n === 0 ? 'Fjern' : n}</button>`).join('')}<button type="button" data-setqty="${q + 1}" data-vare="${esc(v)}" aria-label="Én mere, ${q + 1}">${icon.plus}</button></div>${extraPanel(v)}` : ''}
         <span class="ticks print-only" aria-hidden="true">${[1, 2, 3, 4].map((p) => `<span class="mark" data-p="${p}">${p}</span>`).join('')}</span>

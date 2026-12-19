@@ -3,7 +3,7 @@
 window.NYT = [
   { id: '2026-12-19g', dato: '19. dec.', titel: 'Mad til flere dage',
     punkter: [
-      { h: 'Vælg antal dage på en ret', p: 'Under Personer kan I nu vælge 1 til 5 dage. Mængderne i opskriften og antallet på indkøbslisten passer så til alle portionerne, og appen viser, hvor længe maden holder.' }
+      { h: 'Vælg antal dage på en ret', p: 'Under Personer kan I nu vælge 1 til 5 dage. Mængderne i opskriften og indkøbslisten viser, hvor mange gram I skal bruge, og tæller pakkerne op, og appen viser, hvor længe maden holder.' }
     ] },
   { id: '2026-12-19e', dato: '19. dec.', titel: 'Hurtigere første åbning',
     punkter: [
