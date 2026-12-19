@@ -1057,3 +1057,6 @@ main a.link { display: inline-block; padding-block: 0.7em; }
 /* Mealprep: dage */
 .portions .label + .stepper + .label { margin-left: var(--space-sm); }
 .prepnote { margin: var(--space-xs) 0 0; max-width: 60ch; }
+.portions { flex-direction: column; align-items: flex-start; }
+.portions__row { display: flex; align-items: center; gap: var(--space-sm); }
+.portions__row .label { min-width: 5.5rem; }
