@@ -493,11 +493,25 @@
     const p = W().plan ? W().plan[d] : undefined;
     const span = p != null && p + fresh - 1 <= 6 ? ` I spiser den ${fresh > 1 ? DAYS[p].toLowerCase() + ' til ' + DAYS[p + fresh - 1].toLowerCase() : DAYS[p].toLowerCase()}.` : '';
     const freeze = fz ? ` <b>${persons * fz} portioner går i fryseren.</b> Fyld dem i bokse, når maden er kold, og skriv dato på. De holder cirka 3 måneder. Tag dem op i køleskabet dagen før, I skal spise dem.` : '';
-    return `<p class="prepnote"><b>${persons * n} portioner i alt.</b> Indkøbslisten tager højde for det.${span} ${fz ? '' : keep}${freeze}${long ? ' Frys det, I ikke spiser inden for et par dage. Det er en tommelfingerregel, ikke et officielt råd.' : fz ? '' : ' Køl maden hurtigt ned og varm den helt igennem, før I spiser den.'}</p>`;
+    return `<p class="prepnote"><b>${persons * n} portioner i alt.</b> Indkøbslisten tager højde for det.${span} ${fz ? '' : keep}${freeze}${long ? ' Frys det, I ikke spiser inden for et par dage. Det er en tommelfingerregel, ikke et officielt råd.' : fz ? '' : ' Køl maden hurtigt ned og varm den helt igennem, før I spiser den.'}</p>${fz && W().dishes.includes(d) ? `<div class="chaptersel no-print"><label for="fzday">Frosne portioner spises</label><select class="input" id="fzday" data-fryseat="${esc(d)}">${dayOptions(db.week, W().frysEat ? W().frysEat[d] : undefined)}</select></div><p class="meta">Så minder appen jer om at tage dem op af fryseren dagen før. Gælder kun denne uge.</p>` : ''}`;
+  }
+  function dueFreezer(now = new Date()) {
+    if (!remCfg().on) return [];
+    const out = [];
+    Object.entries(db.weeks).forEach(([wk, w]) => Object.entries(w.frysEat || {}).forEach(([dish, idx]) => {
+      if (!(w.dishes || []).includes(dish) || (w.frysTaken && w.frysTaken[dish]) || !(db.frys && db.frys[dish] > 0)) return;
+      if (now < remindAt(wk, idx) || now > dayEnd(wk, idx)) return;
+      const nd = Math.min(5, Math.max(1, (db.prep && db.prep[dish]) || 1)); const fz = Math.min(db.frys[dish], nd - 1); if (fz < 1) return;
+      const o = (window.OPSKRIFTER && window.OPSKRIFTER.opskrifter || {})[dish]; const pers = (db.port && db.port[dish]) || (o && o.personer) || 4;
+      out.push({ wk, dish, idx, portions: pers * fz });
+    }));
+    return out.sort((x, y) => x.idx - y.idx);
   }
   function thawBanner() {
-    const due = dueReminders(); if (!due.length) return '';
-    return `<section class="remind" role="region" aria-labelledby="rmh"><h2 id="rmh">${icon.bell}<span>Tag kødet op</span></h2><ul>${due.map((r) => { const notBought = r.meats.filter((v) => !r.bought.includes(v)); return `<li><div><b>${esc(r.meats.map(lower1).join(', '))}</b><span class="meta">til ${esc(r.dish)} ${esc(whenWord(r.wk, r.idx))}${notBought.length ? `. Ikke markeret som købt: ${esc(notBought.map(lower1).join(', '))}` : ''}</span></div><button class="btn btn--quiet btn--s" type="button" data-thawed="${esc(r.wk + '|' + r.dish)}">Taget op</button></li>`; }).join('')}</ul></section>`;
+    const fzDue = dueFreezer();
+    const fzHtml = fzDue.length ? `<section class="remind" role="region" aria-labelledby="fzh"><h2 id="fzh">${icon.bell}<span>Tag mad op af fryseren</span></h2><ul>${fzDue.map((r) => `<li><div><b>${esc(r.dish)}, ${r.portions} portioner</b><span class="meta">skal spises ${esc(whenWord(r.wk, r.idx))}. Læg dem i køleskabet.</span></div><button class="btn btn--quiet btn--s" type="button" data-fztaken="${esc(r.wk + '|' + r.dish)}">Taget op</button></li>`).join('')}</ul></section>` : '';
+    const due = dueReminders(); if (!due.length) return fzHtml;
+    return fzHtml + `<section class="remind" role="region" aria-labelledby="rmh"><h2 id="rmh">${icon.bell}<span>Tag kødet op</span></h2><ul>${due.map((r) => { const notBought = r.meats.filter((v) => !r.bought.includes(v)); return `<li><div><b>${esc(r.meats.map(lower1).join(', '))}</b><span class="meta">til ${esc(r.dish)} ${esc(whenWord(r.wk, r.idx))}${notBought.length ? `. Ikke markeret som købt: ${esc(notBought.map(lower1).join(', '))}` : ''}</span></div><button class="btn btn--quiet btn--s" type="button" data-thawed="${esc(r.wk + '|' + r.dish)}">Taget op</button></li>`; }).join('')}</ul></section>`;
   }
   const dayOptions = (wk, cur) => `<option value="">Ingen dag</option>${DAYS.map((x, i) => { const d = dayDate(wk, i); return `<option value="${i}" ${cur === i ? 'selected' : ''}>${x} ${d.getDate()}/${d.getMonth() + 1}</option>`; }).join('')}`;
   function freeDays() { const used = new Set(Object.values(W().plan || {})); const start = db.week === CUR_WEEK ? (new Date().getDay() + 6) % 7 : 0; const out = []; for (let i = start; i < 7; i++) if (!used.has(i)) out.push(i); return out; }
@@ -1552,6 +1566,7 @@
   });
   main.addEventListener('change', async (e) => {
     if (e.target.id === 'eanfoto') { const f = e.target.files && e.target.files[0]; const h = document.getElementById('cam-help'); if (!f) return; if (h) h.textContent = 'Læser billedet…'; try { const c = await Scanner.readFile(f); if (c) { Scanner.stop(); const tg = decodeURIComponent((location.hash.match(/vare=([^&]+)/) || [])[1] || ''); location.replace(`#/scan?ean=${c}${tg ? `&vare=${slug(tg)}` : ''}`); } else if (h) h.textContent = 'Kunne ikke læse stregkoden på billedet. Prøv tættere på og med lys, eller skriv tallene herunder.'; } catch (err) { if (h) h.textContent = 'Billedet kunne ikke læses. Skriv tallene herunder.'; } e.target.value = ''; return; }
+    if (e.target.matches('[data-fryseat]')) { const d = e.target.dataset.fryseat; W().frysEat ||= {}; W().frysTaken ||= {}; if (e.target.value === '') delete W().frysEat[d]; else W().frysEat[d] = +e.target.value; delete W().frysTaken[d]; save(); rerender(); return; }
     if (e.target.matches('[data-plan]')) {
  const d = e.target.dataset.plan; W().plan ||= {}; if (e.target.value === '') delete W().plan[d]; else W().plan[d] = +e.target.value; save(); rerender(); return; }
     if (e.target.matches('[data-remsw]')) { db.profil ||= {}; db.profil.paamind = { ...remCfg(), on: e.target.checked }; save(); rerender(); document.getElementById('remsw')?.focus({ preventScroll: true }); return; }
@@ -1808,6 +1823,8 @@
     if (pn) { chooser.n = Math.max(2, Math.min(7, chooser.n + +pn.dataset.pickn)); chooser.items = []; chooser.empty = false; rerender(); main.querySelector(`[data-pickn="${pn.dataset.pickn}"]:not([disabled])`)?.focus({ preventScroll: true }); return; }
     if (e.target.closest('[data-pick-addall]')) { const names = chooser.items.map((x) => x.n); names.forEach(addDish); const had = Object.keys(W().plan || {}).length; autoPlan(names); const planned = Object.keys(W().plan || {}).length - had; save(); buzz(); location.hash = '#/indkob'; setTimeout(() => toast(`${pl(names.length, 'ret', 'retter')} er på listen${planned ? ` og ${planned === names.length ? 'fordelt på dagene' : `${pl(planned, 'fik', 'fik')} en dag`}` : ''}.`), 50); return; }
     if (e.target.closest('[data-plan-auto]')) { autoPlan(W().dishes); save(); rerender(); const h = document.getElementById('plan-help'); if (h) h.textContent = 'Retterne er fordelt på dagene. Ret dem, hvis I vil.'; return; }
+    const fzt = e.target.closest('[data-fztaken]');
+    if (fzt) { const [wk, dish] = fzt.dataset.fztaken.split('|'); if (db.weeks[wk]) (db.weeks[wk].frysTaken ||= {})[dish] = true; save(); rerender(); toast(`${dish}: portionerne er taget op af fryseren.`); return; }
     const th = e.target.closest('[data-thawed]');
     if (th) { const [wk, dish] = th.dataset.thawed.split('|'); if (db.weeks[wk]) { (db.weeks[wk].thawed ||= {})[dish] = true; } save(); rerender(); toast(`${dish}: kødet er taget op.`); return; }
     if (e.target.closest('[data-ics]')) {
