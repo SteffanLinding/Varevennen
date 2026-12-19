@@ -76,7 +76,8 @@
     ok('opskrifter', (v) => isObj(v) && Array.isArray(v.varer) && v.varer.every((x) => typeof x === 'string'));
     ok('lister', (v) => isObj(v) && Array.isArray(v.dishes));
     ok('egne', (v) => typeof v === 'string');
-    ok('weeks', isObj); ok('cards', isObj);
+    ok('weeks', isObj); ok('cards', isObj); ok('fryser', (v) => isObj(v) && typeof v.dish === 'string');
+    ['port', 'prep', 'frys'].forEach((k) => { if (isObj(d[k])) { out[k] = {}; Object.entries(d[k]).forEach(([n, v]) => { if (!PROTO.test(n) && n.length <= 80 && Number.isFinite(+v)) out[k][n] = +v; }); } });
     ['profil', 'emne', 'dishFoto', 'shop', 'habits'].forEach((k) => { if (k in d) out[k] = d[k]; });
     return out;
   }
@@ -493,23 +494,19 @@
     const p = W().plan ? W().plan[d] : undefined;
     const span = p != null && p + fresh - 1 <= 6 ? ` I spiser den ${fresh > 1 ? DAYS[p].toLowerCase() + ' til ' + DAYS[p + fresh - 1].toLowerCase() : DAYS[p].toLowerCase()}.` : '';
     const freeze = fz ? ` <b>${persons * fz} portioner går i fryseren.</b> Fyld dem i bokse, når maden er kold, og skriv dato på. De holder cirka 3 måneder. Tag dem op i køleskabet dagen før, I skal spise dem.` : '';
-    return `<p class="prepnote"><b>${persons * n} portioner i alt.</b> Indkøbslisten tager højde for det.${span} ${fz ? '' : keep}${freeze}${long ? ' Frys det, I ikke spiser inden for et par dage. Det er en tommelfingerregel, ikke et officielt råd.' : fz ? '' : ' Køl maden hurtigt ned og varm den helt igennem, før I spiser den.'}</p>${fz && W().dishes.includes(d) ? `<div class="chaptersel no-print"><label for="fzday">Frosne portioner spises</label><select class="input" id="fzday" data-fryseat="${esc(d)}">${dayOptions(db.week, W().frysEat ? W().frysEat[d] : undefined)}</select></div><p class="meta">Så minder appen jer om at tage dem op af fryseren dagen før. Gælder kun denne uge.</p>` : ''}`;
+    return `<p class="prepnote"><b>${persons * n} portioner i alt.</b> Indkøbslisten tager højde for det.${span} ${fz ? '' : keep}${freeze}${long ? ' Frys det, I ikke spiser inden for et par dage. Det er en tommelfingerregel, ikke et officielt råd.' : fz ? '' : ' Køl maden hurtigt ned og varm den helt igennem, før I spiser den.'}</p>${fz ? `<p class="no-print"><button class="btn btn--quiet" type="button" data-fzadd="${esc(d)}">Læg ${persons * fz} portioner i fryserlageret</button></p>` : ''}`;
   }
+  const isoDay = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const fromIso = (x) => { const [y, m, d] = String(x).split('-').map(Number); return new Date(y, (m || 1) - 1, d || 1); };
+  function remindAtDate(day) { const c = remCfg(); const [hh, mm] = c.tid.split(':').map(Number); return new Date(day.getFullYear(), day.getMonth(), day.getDate() - (c.dag === 'foer' ? 1 : 0), hh || 0, mm || 0); }
   function dueFreezer(now = new Date()) {
     if (!remCfg().on) return [];
-    const out = [];
-    Object.entries(db.weeks).forEach(([wk, w]) => Object.entries(w.frysEat || {}).forEach(([dish, idx]) => {
-      if (!(w.dishes || []).includes(dish) || (w.frysTaken && w.frysTaken[dish]) || !(db.frys && db.frys[dish] > 0)) return;
-      if (now < remindAt(wk, idx) || now > dayEnd(wk, idx)) return;
-      const nd = Math.min(5, Math.max(1, (db.prep && db.prep[dish]) || 1)); const fz = Math.min(db.frys[dish], nd - 1); if (fz < 1) return;
-      const o = (window.OPSKRIFTER && window.OPSKRIFTER.opskrifter || {})[dish]; const pers = (db.port && db.port[dish]) || (o && o.personer) || 4;
-      out.push({ wk, dish, idx, portions: pers * fz });
-    }));
-    return out.sort((x, y) => x.idx - y.idx);
+    return Object.entries(db.fryser || {}).filter(([, x]) => x && x.spis && /^\d{4}-\d\d-\d\d$/.test(x.spis)).map(([id, x]) => ({ id, ...x, day: fromIso(x.spis) })).filter((x) => now >= remindAtDate(x.day) && now <= new Date(x.day.getFullYear(), x.day.getMonth(), x.day.getDate(), 23, 59, 59)).sort((p, q) => p.day - q.day);
   }
+  const whenDay = (day, now = new Date()) => { const t0 = new Date(now.getFullYear(), now.getMonth(), now.getDate()); const diff = Math.round((day - t0) / 864e5); return diff === 0 ? 'i dag' : diff === 1 ? 'i morgen' : day.toLocaleDateString('da-DK', { weekday: 'long', day: 'numeric', month: 'short' }); };
   function thawBanner() {
     const fzDue = dueFreezer();
-    const fzHtml = fzDue.length ? `<section class="remind" role="region" aria-labelledby="fzh"><h2 id="fzh">${icon.bell}<span>Tag mad op af fryseren</span></h2><ul>${fzDue.map((r) => `<li><div><b>${esc(r.dish)}, ${r.portions} portioner</b><span class="meta">skal spises ${esc(whenWord(r.wk, r.idx))}. Læg dem i køleskabet.</span></div><button class="btn btn--quiet btn--s" type="button" data-fztaken="${esc(r.wk + '|' + r.dish)}">Taget op</button></li>`).join('')}</ul></section>` : '';
+    const fzHtml = fzDue.length ? `<section class="remind" role="region" aria-labelledby="fzh"><h2 id="fzh">${icon.bell}<span>Tag mad op af fryseren</span></h2><ul>${fzDue.map((r) => `<li><div><b>${esc(r.dish)}, ${pl(r.portions, 'portion', 'portioner')}</b><span class="meta">skal spises ${esc(whenDay(r.day))}. Læg dem i køleskabet.</span></div><button class="btn btn--quiet btn--s" type="button" data-fztaken="${esc(r.id)}">Taget op</button></li>`).join('')}</ul></section>` : '';
     const due = dueReminders(); if (!due.length) return fzHtml;
     return fzHtml + `<section class="remind" role="region" aria-labelledby="rmh"><h2 id="rmh">${icon.bell}<span>Tag kødet op</span></h2><ul>${due.map((r) => { const notBought = r.meats.filter((v) => !r.bought.includes(v)); return `<li><div><b>${esc(r.meats.map(lower1).join(', '))}</b><span class="meta">til ${esc(r.dish)} ${esc(whenWord(r.wk, r.idx))}${notBought.length ? `. Ikke markeret som købt: ${esc(notBought.map(lower1).join(', '))}` : ''}</span></div><button class="btn btn--quiet btn--s" type="button" data-thawed="${esc(r.wk + '|' + r.dish)}">Taget op</button></li>`; }).join('')}</ul></section>`;
   }
@@ -536,7 +533,23 @@
       const at = remindAt(wk, idx); n++;
       L.push('BEGIN:VEVENT', `UID:${wk}-${idx}-${n}@varevennen`, `DTSTAMP:${nowU}`, `DTSTART:${f(at)}`, `DTEND:${f(new Date(at.getTime() + 15 * 60000))}`, `SUMMARY:${e2('Tag kødet op: ' + meats.map(lower1).join(', '))}`, `DESCRIPTION:${e2(`Til ${dish} ${DAYS[idx].toLowerCase()}. Tag det op af fryseren, hvis I har købt det.`)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${e2('Tag kødet op til ' + dish)}`, 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
     });
+    Object.entries(db.fryser || {}).forEach(([id, x]) => {
+      if (!x || !x.spis || !/^\d{4}-\d\d-\d\d$/.test(x.spis)) return; const day = fromIso(x.spis); const at = remindAtDate(day); if (day < new Date(new Date().setHours(0, 0, 0, 0))) return; n++;
+      L.push('BEGIN:VEVENT', `UID:fz-${id}@varevennen`, `DTSTAMP:${nowU}`, `DTSTART:${f(at)}`, `DTEND:${f(new Date(at.getTime() + 15 * 60000))}`, `SUMMARY:${e2('Tag op af fryseren: ' + x.dish)}`, `DESCRIPTION:${e2(`${x.portions} portioner til ${DAYS[(day.getDay() + 6) % 7].toLowerCase()}. Læg dem i køleskabet.`)}`, 'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:Varevennen', 'TRIGGER:PT0M', 'END:VALARM', 'END:VEVENT');
+    });
     L.push('END:VCALENDAR'); return { n, text: L.map(icsFold).join('\r\n') + '\r\n' };
+  }
+
+  // ---------- the freezer: portions put in the freezer, with a day to eat them ----------
+  function fryser() {
+    const F = db.fryser || {}; const ids = Object.keys(F).sort((a, b) => String(F[a].frosset).localeCompare(String(F[b].frosset)));
+    const dd = (x) => fromIso(x).toLocaleDateString('da-DK', { day: 'numeric', month: 'short' });
+    const keepTo = (x) => { const d = fromIso(x); d.setMonth(d.getMonth() + 3); return d.toLocaleDateString('da-DK', { month: 'long', year: 'numeric' }); };
+    const tot = ids.reduce((s_, id) => s_ + (F[id].portions || 0), 0);
+    const list = ids.length ? `<ul class="frys__list">${ids.map((id) => { const x = F[id]; return `<li class="frys__item"><div><b>${esc(x.dish)}</b><span class="meta">${pl(x.portions, 'portion', 'portioner')}. Frosset den ${esc(dd(x.frosset))} og holder cirka til ${esc(keepTo(x.frosset))}.</span></div>
+        <div class="frys__act no-print"><label class="meta" for="fd-${esc(id)}">Spises den</label><input class="input" type="date" id="fd-${esc(id)}" data-fzdate="${esc(id)}" value="${esc(x.spis || '')}" min="${isoDay()}">
+        <button class="btn btn--quiet btn--s" type="button" data-fzuse="${esc(id)}">Spist 1 portion</button><button class="btn btn--quiet btn--s" type="button" data-fzdel="${esc(id)}">Fjern</button></div></li>`; }).join('')}</ul>` : `<div class="empty"><h2>Fryseren er tom</h2><p>Når I laver mad til flere dage og vælger, at en del skal i fryseren, kan I lægge portionerne her. Så husker appen dem for jer.</p><a class="btn btn--primary" href="#/retter">Til retterne</a></div>`;
+    return `${back('#/retter', 'Retter')}${thawBanner()}<div class="screen-head"><h1 tabindex="-1">Fryseren</h1><p class="lead">${ids.length ? `${pl(tot, 'portion', 'portioner')} i alt. Vælg en dag, så minder appen jer om at tage dem op dagen før.` : 'Her ser I, hvad der ligger i fryseren.'}</p></div>${list}${ids.some((id) => F[id].spis) ? `<div class="actions no-print"><button class="btn btn--quiet" type="button" data-fzics>${icon.bell}<span>Påmindelser i kalenderen</span></button></div><p class="help" id="fz-help" aria-live="polite"></p>` : ''}<p class="meta">Tiderne er tommelfingerregler, ikke officielle råd. Tjek altid, at maden dufter og ser rigtig ud, før I spiser den.</p>`;
   }
 
   // ---------- "Vælg en ret for mig" ----------
@@ -897,7 +910,7 @@
     const em = q && q.get('emne'); const chapters = emner();
     const names = Object.keys(S.retter).filter((d) => (!em || emneOf(d) === em) && (kostOk(d) || sel.has(d))).sort((a, b) => (chapters.indexOf(emneOf(a)) - chapters.indexOf(emneOf(b))) || (S.start.includes(b) - S.start.includes(a)) || a.localeCompare(b, 'da'));
     const bookNav = `<nav class="chips chips--scroll booknav" aria-label="Kapitler i opskriftsbogen"><a class="chip" data-replace href="#/retter" ${!em ? 'aria-current="true"' : ''}>Alle <small>${Object.keys(S.retter).length}</small></a>${chapters.map((e) => `<a class="chip" data-replace href="#/retter?emne=${slug(e)}" ${em === e ? 'aria-current="true"' : ''}>${esc(e)} <small>${Object.keys(S.retter).filter((d) => emneOf(d) === e).length}</small></a>`).join('')}</nav>`;
-    return `${thawBanner()}${segNav('uge')}<div class="screen-head"><h1 tabindex="-1">Hvad skal vi spise i ${weekLabel()}?</h1>${weekNav()}<p class="lead">Sæt flueben ved ugens retter. Tryk på en ret for at se opskriften og vælge, hvad der skal købes.</p><p class="retter__links"><a class="howto" href="#/vaelg-ret">${icon.dice}Vælg en ret for mig</a><a class="howto" href="#/kogebog">${icon.search}Find flere retter</a><a class="howto" href="#/ny-opskrift">${icon.plus}Skriv jeres egen</a><a class="howto" href="#/teknikker">${icon.play}Sådan gør du</a></p></div>
+    return `${thawBanner()}${segNav('uge')}<div class="screen-head"><h1 tabindex="-1">Hvad skal vi spise i ${weekLabel()}?</h1>${weekNav()}<p class="lead">Sæt flueben ved ugens retter. Tryk på en ret for at se opskriften og vælge, hvad der skal købes.</p><p class="retter__links"><a class="howto" href="#/vaelg-ret">${icon.dice}Vælg en ret for mig</a><a class="howto" href="#/kogebog">${icon.search}Find flere retter</a><a class="howto" href="#/ny-opskrift">${icon.plus}Skriv jeres egen</a><a class="howto" href="#/fryser">${icon.bell}Fryseren</a><a class="howto" href="#/teknikker">${icon.play}Sådan gør du</a></p></div>
       ${nutOn() ? (() => { const ns = [...sel].map(dishNut).filter((x) => x && x.kcal); if (!ns.length) return ''; const avg = (k) => Math.round(ns.reduce((a, x) => a + x[k], 0) / ns.length); return `<section class="summary weeknut" aria-label="Ugens aftensmad"><p class="progress"><b>ca. ${avg('kcal')}</b><span class="meta">kcal pr. person i gennemsnit for ${pl(ns.length, 'ret', 'retter')} i ${weekLabel()}</span></p><p class="meta">${avg('protein')} g protein, ${avg('kulh')} g kulhydrat og ${avg('fedt')} g fedt pr. portion. Regnet ud fra opskrifterne, ikke fra hvad I har spist.</p></section>`; })() : ''}
       ${bookNav}<fieldset><legend class="visually-hidden">Retter</legend><ul class="dishes">${names.map((d, i) => (i === 0 || emneOf(names[i - 1]) !== emneOf(d) ? `<li class="chapter"><h2>${esc(emneOf(d))}</h2></li>` : '') + `<li><input type="checkbox" id="d${i}" data-dish="${esc(d)}" ${sel.has(d) ? 'checked' : ''} aria-label="Vælg ${esc(d)} til ${weekLabel()}"><label for="d${i}" class="dish__tick"><span class="box" aria-hidden="true">${icon.check}</span></label><a class="dish__open" href="#/ret/${slug(d)}">${dishImg(d) ? `<img class="dish__img" src="${esc(dishImg(d))}" alt="" width="500" height="375" loading="lazy">` : '<span class="dish__img dish__img--none" aria-hidden="true"></span>'}<span class="row__txt"><span class="row__name">${esc(d)}</span><span class="row__want">${sel.has(d) && W().plan && W().plan[d] != null ? `<b>${DAYS[W().plan[d]]}</b>, ` : ''}${nutOn() && dishNut(d) ? `ca. ${dishNut(d).kcal} kcal, ` : ''}${pl(needOf(d).length, 'vare', 'varer')}${needOf(d).length < S.retter[d].length ? ` (${S.retter[d].length - needOf(d).length} har I)` : ''}${S.start.includes(d) ? ', god at starte med' : ''}${db.dishFoto && db.dishFoto[d] ? ', eget foto' : ''}</span></span></a><label class="iconbtn dish__cam" title="Eget foto">${icon.camera}<input type="file" accept="image/*" class="visually-hidden" data-photo="dish" data-key="${esc(d)}" data-n="0" aria-label="Eget foto af ${esc(d)}"></label></li>`).join('')}</ul></fieldset>
       ${planBlock(sel)}
@@ -1417,6 +1430,7 @@
       case 'ny-opskrift': html = nyOpskrift(q); tab = 'retter'; title = 'Ny opskrift'; break;
       case 'lister': html = lister(); tab = 'indkob'; title = 'Faste lister'; break;
       case 'find-opskrifter': html = findOpskrifter(q); tab = 'retter'; title = 'Find opskrifter'; break;
+      case 'fryser': html = fryser(); tab = 'retter'; title = 'Fryseren'; break;
       case 'kogebog': html = kogebog(q); tab = 'retter'; title = 'Kogebog'; break;
       case 'vaelg-ret': html = vaelgRet(); tab = 'retter'; title = 'Vælg en ret for mig'; break;
       case 'bank': html = bankRet(parts[1]); tab = 'retter'; title = parts[1]; document.body.classList.add('has-dock'); break;
@@ -1566,7 +1580,7 @@
   });
   main.addEventListener('change', async (e) => {
     if (e.target.id === 'eanfoto') { const f = e.target.files && e.target.files[0]; const h = document.getElementById('cam-help'); if (!f) return; if (h) h.textContent = 'Læser billedet…'; try { const c = await Scanner.readFile(f); if (c) { Scanner.stop(); const tg = decodeURIComponent((location.hash.match(/vare=([^&]+)/) || [])[1] || ''); location.replace(`#/scan?ean=${c}${tg ? `&vare=${slug(tg)}` : ''}`); } else if (h) h.textContent = 'Kunne ikke læse stregkoden på billedet. Prøv tættere på og med lys, eller skriv tallene herunder.'; } catch (err) { if (h) h.textContent = 'Billedet kunne ikke læses. Skriv tallene herunder.'; } e.target.value = ''; return; }
-    if (e.target.matches('[data-fryseat]')) { const d = e.target.dataset.fryseat; W().frysEat ||= {}; W().frysTaken ||= {}; if (e.target.value === '') delete W().frysEat[d]; else W().frysEat[d] = +e.target.value; delete W().frysTaken[d]; save(); rerender(); return; }
+    if (e.target.matches('[data-fzdate]')) { const x = db.fryser && db.fryser[e.target.dataset.fzdate]; if (x) { if (e.target.value) x.spis = e.target.value; else delete x.spis; save(); rerender(); } return; }
     if (e.target.matches('[data-plan]')) {
  const d = e.target.dataset.plan; W().plan ||= {}; if (e.target.value === '') delete W().plan[d]; else W().plan[d] = +e.target.value; save(); rerender(); return; }
     if (e.target.matches('[data-remsw]')) { db.profil ||= {}; db.profil.paamind = { ...remCfg(), on: e.target.checked }; save(); rerender(); document.getElementById('remsw')?.focus({ preventScroll: true }); return; }
@@ -1824,11 +1838,17 @@
     if (e.target.closest('[data-pick-addall]')) { const names = chooser.items.map((x) => x.n); names.forEach(addDish); const had = Object.keys(W().plan || {}).length; autoPlan(names); const planned = Object.keys(W().plan || {}).length - had; save(); buzz(); location.hash = '#/indkob'; setTimeout(() => toast(`${pl(names.length, 'ret', 'retter')} er på listen${planned ? ` og ${planned === names.length ? 'fordelt på dagene' : `${pl(planned, 'fik', 'fik')} en dag`}` : ''}.`), 50); return; }
     if (e.target.closest('[data-plan-auto]')) { autoPlan(W().dishes); save(); rerender(); const h = document.getElementById('plan-help'); if (h) h.textContent = 'Retterne er fordelt på dagene. Ret dem, hvis I vil.'; return; }
     const fzt = e.target.closest('[data-fztaken]');
-    if (fzt) { const [wk, dish] = fzt.dataset.fztaken.split('|'); if (db.weeks[wk]) (db.weeks[wk].frysTaken ||= {})[dish] = true; save(); rerender(); toast(`${dish}: portionerne er taget op af fryseren.`); return; }
+    if (fzt) { const x = db.fryser && db.fryser[fzt.dataset.fztaken]; if (x) { delete db.fryser[fzt.dataset.fztaken]; save(); rerender(); toast(`${x.dish}: portionerne er taget op af fryseren.`); } return; }
+    const fza = e.target.closest('[data-fzadd]');
+    if (fza) { const d = fza.dataset.fzadd; const o = OP[d]; const pers = (db.port && db.port[d]) || (o && o.personer) || 4; const nd = Math.min(5, Math.max(1, (db.prep && db.prep[d]) || 1)); const fz = Math.min(Math.max(0, (db.frys && db.frys[d]) || 0), nd - 1); if (!fz) return; (db.fryser ||= {})[Date.now().toString(36)] = { dish: d, portions: pers * fz, frosset: isoDay() }; db.frys[d] = 0; save(); rerender(); toast(`${d}: ${pl(pers * fz, 'portion', 'portioner')} ligger nu i fryserlageret. Vælg en dag under Fryseren.`); return; }
+    const fzu = e.target.closest('[data-fzuse]');
+    if (fzu) { const id = fzu.dataset.fzuse; const x = db.fryser && db.fryser[id]; if (x) { x.portions -= 1; if (x.portions <= 0) delete db.fryser[id]; save(); rerender(); alertLine(`${x.dish}: ${Math.max(0, x.portions)} portioner tilbage.`); } return; }
+    const fzx = e.target.closest('[data-fzdel]');
+    if (fzx) { const id = fzx.dataset.fzdel; const x = db.fryser && db.fryser[id]; if (x && confirm(`Fjern ${x.dish} fra fryserlageret?`)) { delete db.fryser[id]; save(); rerender(); alertLine(`${x.dish} er fjernet fra fryseren.`); } return; }
     const th = e.target.closest('[data-thawed]');
     if (th) { const [wk, dish] = th.dataset.thawed.split('|'); if (db.weeks[wk]) { (db.weeks[wk].thawed ||= {})[dish] = true; } save(); rerender(); toast(`${dish}: kødet er taget op.`); return; }
-    if (e.target.closest('[data-ics]')) {
-      const h = document.getElementById('plan-help'); const { n, text } = icsText();
+    if (e.target.closest('[data-ics],[data-fzics]')) {
+      const h = document.getElementById('plan-help') || document.getElementById('fz-help'); const { n, text } = icsText();
       if (!n) { if (h) h.textContent = 'Ingen retter med kød har fået en dag endnu. Vælg en dag til retten først.'; return; }
       const name = `varevennen-paamindelser-${weekLabel().replace(' ', '')}.ics`; const file = new File([text], name, { type: 'text/calendar' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title: 'Påmindelser fra Varevennen' }).catch(() => {});

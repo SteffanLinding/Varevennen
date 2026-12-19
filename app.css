@@ -1060,3 +1060,9 @@ main a.link { display: inline-block; padding-block: 0.7em; }
 .portions { flex-direction: column; align-items: flex-start; }
 .portions__row { display: flex; align-items: center; gap: var(--space-sm); }
 .portions__row .label { min-width: 5.5rem; }
+
+/* Fryseren */
+.frys__list { list-style: none; padding: 0; margin: var(--space-md) 0; display: grid; gap: var(--space-sm); }
+.frys__item { display: grid; gap: var(--space-xs); padding: var(--space-sm); border: 1px solid var(--line, #0002); border-radius: var(--radius-md, 12px); }
+.frys__act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs); }
+.frys__act .input { max-width: 11rem; }
