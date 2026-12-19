@@ -1034,3 +1034,20 @@ main a.link { display: inline-block; padding-block: 0.7em; }
 .weeknote .link { min-height: 44px; display: inline-flex; align-items: center; background: none; border: 0; padding: 0; font: inherit; cursor: pointer; text-decoration: underline; color: var(--color-ink); }
 .weeknew { margin-bottom: var(--space-xs); }
 .rowextra__help { flex-basis: 100%; margin: 0; font-size: var(--text-xs); }
+
+/* stor skrift: ingenting må skubbes ud over skærmen */
+@media (max-width: 480px) {
+  .summary .shop { flex-direction: column; align-items: stretch; gap: var(--space-2xs); }
+  .summary .shop .input { width: 100%; min-width: 0; }
+}
+.fold--in > summary { flex-wrap: wrap; }
+.allergynote { margin: var(--space-2xs) 0 0; }
+.btn--danger { color: var(--color-error, oklch(48% 0.19 27)); border-color: currentColor; }
+.plan__list li { grid-template-columns: minmax(0, 1fr) minmax(6rem, min(11.5rem, 55%)); min-width: 0; }
+.plan__list select { width: 100%; min-width: 0; }
+.plan .actions { flex-wrap: wrap; }
+.plan .actions .btn { max-width: 100%; white-space: normal; }
+.sumtop { flex-wrap: wrap; }
+@media (max-width: 480px) { .sumprice { justify-items: start; text-align: left; } }
+.sumprice { flex: 1 1 auto; min-width: 0; }
+.sumprice .link, .sumprice small { white-space: normal; }

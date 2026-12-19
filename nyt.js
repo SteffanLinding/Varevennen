@@ -1,6 +1,13 @@
 // "Nyt i appen": vises én gang, når appen er blevet opdateret. Nyeste først. Ny post = nyt id.
 // Skriv for den, der bruger appen, ikke for udvikleren. Højst 3-4 punkter pr. post.
 window.NYT = [
+  { id: '2026-12-19c', dato: '19. dec.', titel: 'Hvem, hvad og hvor',
+    punkter: [
+      { h: 'Om appen', p: 'Under Profil står nu, at appen er gratis, hvem der har lavet den, hvor data ligger og hvor priserne kommer fra. Her kan I også slette alle data.', href: '#/profil?vis=p-om' },
+      { h: 'Priser, der ikke lover for meget', p: 'Totalen er mærket "typiske priser, kan afvige".' },
+      { h: 'Allergi og friskhed', p: 'Indkøb minder om at tjekke pakken, når et allergifilter er slået til. Friskhedsrådene siger, at de er tommelfingerregler.' },
+      { h: 'Stor skrift', p: 'Dagsplanen og prisen passer nu på skærmen, også når teksten er sat meget stor.' }
+    ] },
   { id: '2026-12-19b', dato: '19. dec.', titel: 'Ny uge og klarere ord',
     punkter: [
       { h: 'Ny uge', p: 'Når ugen skifter, kan I tage sidste uges retter med ét tryk. Tidligere uger er mærket, så I ved, at de er gamle.' },
