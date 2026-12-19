@@ -1,6 +1,12 @@
 // "Nyt i appen": vises én gang, når appen er blevet opdateret. Nyeste først. Ny post = nyt id.
 // Skriv for den, der bruger appen, ikke for udvikleren. Højst 3-4 punkter pr. post.
 window.NYT = [
+  { id: '2026-12-19b', dato: '19. dec.', titel: 'Ny uge og klarere ord',
+    punkter: [
+      { h: 'Ny uge', p: 'Når ugen skifter, kan I tage sidste uges retter med ét tryk. Tidligere uger er mærket, så I ved, at de er gamle.' },
+      { h: 'Ord, der giver mening', p: 'Prio forklares i velkomsten, "fundet" hedder nu "i kurven", og "Er den frisk?" hedder "Er varen frisk?".' },
+      { h: 'Stryg i stedet for swipe', p: 'Vi har skiftet engelske ord ud og rettet stavefejl i friskhedsrådene.' }
+    ] },
   { id: '2026-12-19a', dato: '19. dec.', titel: 'Tom start og tydeligere liste',
     punkter: [
       { h: 'Start på en ren side', p: 'Nye brugere starter uden forvalgte retter. Efter velkomsten lander man på Retter, så man selv vælger.' },

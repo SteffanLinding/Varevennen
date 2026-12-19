@@ -42,9 +42,9 @@ window.FRISK = {
     'Majskolber': { kat: 'Frugt og grønt', godt: ['Grønne, tætte blade', 'Faste, saftige kerner'], undgaa: ['Tørre, brune blade', 'Skrumpne kerner', 'Mug'] },
     'Ingefær': { kat: 'Frugt og grønt', godt: ['Fast, med glat, tynd skræl'], undgaa: ['Rynket eller blød', 'Mug eller våde steder'] },
 
-    'Kylling': { kat: 'Kød og fisk', godt: ['Lyserødt, fast kød', 'Hel, tæt pakke', 'Kold varen'], undgaa: ['Grå eller slimet kød', 'Sur lugt', 'Meget væske i pakken eller en oppustet pakke'], tip: 'Tjek sidste anvendelsesdato. Kyllingen skal stegt helt igennem.' },
-    'Hakket svinekød': { kat: 'Kød og fisk', godt: ['Frisk lyserød farve', 'Hel, tæt pakke', 'Kold varen'], undgaa: ['Slimet overflade', 'Sur lugt', 'Oppustet pakke'], tip: 'Tjek sidste anvendelsesdato. Hakket kød skal være stegt helt igennem.' },
-    'Hakket oksekød': { kat: 'Kød og fisk', godt: ['Frisk rød farve', 'Hel, tæt pakke', 'Kold varen'], undgaa: ['Slimet overflade', 'Sur lugt', 'Oppustet pakke'], tip: 'Lidt gråt indeni er normalt, hvis lugten er fin. Sur lugt betyder, at det skal smides ud.' },
+    'Kylling': { kat: 'Kød og fisk', godt: ['Lyserødt, fast kød', 'Hel, tæt pakke', 'Varen er kold'], undgaa: ['Grå eller slimet kød', 'Sur lugt', 'Meget væske i pakken eller en oppustet pakke'], tip: 'Tjek sidste anvendelsesdato. Kyllingen skal være stegt helt igennem.' },
+    'Hakket svinekød': { kat: 'Kød og fisk', godt: ['Frisk lyserød farve', 'Hel, tæt pakke', 'Varen er kold'], undgaa: ['Slimet overflade', 'Sur lugt', 'Oppustet pakke'], tip: 'Tjek sidste anvendelsesdato. Hakket kød skal være stegt helt igennem.' },
+    'Hakket oksekød': { kat: 'Kød og fisk', godt: ['Frisk rød farve', 'Hel, tæt pakke', 'Varen er kold'], undgaa: ['Slimet overflade', 'Sur lugt', 'Oppustet pakke'], tip: 'Lidt gråt indeni er normalt, hvis lugten er fin. Sur lugt betyder, at det skal smides ud.' },
     'Fiskefilet': { kat: 'Kød og fisk', godt: ['Ren lugt af hav', 'Fast, skinnende kød', 'Hel pakke'], undgaa: ['Stærk fiskelugt eller lugt af ammoniak', 'Slimet eller mat', 'Frostskader og is i pakken, hvis den er optøet'], tip: 'Tjek sidste anvendelsesdato. Frossen fisk skal være helt frossen.' },
     'Laks': { kat: 'Kød og fisk', godt: ['Fast, skinnende kød', 'Ren lugt af hav'], undgaa: ['Slimet, mat eller blødt', 'Stærk lugt'], tip: 'Tjek sidste anvendelsesdato.' },
     'Pølser': { kat: 'Kød og fisk', godt: ['Hel pakke', 'Fast pølse'], undgaa: ['Slimet væske', 'Sur lugt', 'Oppustet pakke'], tip: 'Tjek sidste anvendelsesdato.' },
