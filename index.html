@@ -14,7 +14,7 @@
 <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
 <title>Varevennen</title>
 <meta name="description" content="Indkøbslisten hvor hver vare har et varekort med prio 1 til 3, så den handlende køber præcis den variant, I plejer.">
-<link rel="preload" href="./fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="./fonts/archivo-wdth.woff2" as="font" type="font/woff2" crossorigin fetchpriority="low">
 <link rel="stylesheet" href="./app.css">
 <script>document.documentElement.classList.add('js');</script>
 </head>
@@ -37,6 +37,7 @@
 
 <main id="main">
   <noscript><p>Appen kræver JavaScript for at vise listen.</p></noscript>
+  <div class="boot" aria-busy="true" aria-label="Henter appen"><span class="skel"><i></i><i></i></span><span class="skel"><i></i><i></i></span><span class="skel"><i></i><i></i></span><span class="skel"><i></i><i></i></span><span class="skel"><i></i><i></i></span></div>
 </main>
 
 <nav class="tabbar" aria-label="Hovedmenu">

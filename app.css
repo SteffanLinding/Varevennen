@@ -1052,3 +1052,4 @@ main a.link { display: inline-block; padding-block: 0.7em; }
 .sumprice { flex: 1 1 auto; min-width: 0; }
 .sumprice .link, .sumprice small { white-space: normal; }
 .newitem { display: grid; gap: var(--space-2xs); margin-top: var(--space-xs); }
+.boot { display: grid; gap: var(--space-xs); padding-top: var(--space-lg); }

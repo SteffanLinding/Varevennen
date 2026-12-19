@@ -1,6 +1,10 @@
 // "Nyt i appen": vises én gang, når appen er blevet opdateret. Nyeste først. Ny post = nyt id.
 // Skriv for den, der bruger appen, ikke for udvikleren. Højst 3-4 punkter pr. post.
 window.NYT = [
+  { id: '2026-12-19e', dato: '19. dec.', titel: 'Hurtigere første åbning',
+    punkter: [
+      { h: 'Hurtigere på dårligt net', p: 'Appen viser nu en pladsholder med det samme og henter skrifttypen til sidst, så den kan bruges tidligere, når nettet er langsomt. Næste gang åbner den med det samme.' }
+    ] },
   { id: '2026-12-19d', dato: '19. dec.', titel: 'Scan en ny vare ind',
     punkter: [
       { h: 'Ny vare fra scanneren', p: 'Scanner I en vare, appen ikke kender, men Open Food Facts gør, kan I trykke Tilføj som ny vare. Den kommer på listen med stregkoden gemt som prio 1.' }
