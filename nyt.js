@@ -1,6 +1,10 @@
 // "Nyt i appen": vises én gang, når appen er blevet opdateret. Nyeste først. Ny post = nyt id.
 // Skriv for den, der bruger appen, ikke for udvikleren. Højst 3-4 punkter pr. post.
 window.NYT = [
+  { id: '2026-12-19l', dato: '19. dec.', titel: 'Frys en del ned',
+    punkter: [
+      { h: 'I fryseren', p: 'Når I laver mad til flere dage, kan I vælge, hvor mange dages mad der skal i fryseren. Appen skriver, hvor mange portioner det er, og hvor længe de holder.' }
+    ] },
   { id: '2026-12-19g', dato: '19. dec.', titel: 'Mad til flere dage',
     punkter: [
       { h: 'Vælg antal dage på en ret', p: 'Under Personer kan I nu vælge 1 til 5 dage. Mængderne i opskriften og indkøbslisten viser, hvor meget I skal bruge (gram, dåser eller stk), og tæller pakkerne op, og appen viser, hvor længe maden holder.' }
