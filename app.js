@@ -127,7 +127,8 @@
     const m = String(amt || '').toLowerCase().replace(',', '.').match(/(\d+(?:\.\d+)?)\s*(?:\/\s*(\d+))?(?:\s*-\s*(\d+(?:\.\d+)?))?\s*([a-zæøå]+)?/);
     if (!m) return null;
     let n = +m[1]; if (m[2]) n = n / +m[2]; if (m[3]) n = (n + +m[3]) / 2;
-    return { n, u: m[4] || 'stk' };
+    const u = m[4] || 'stk'; const ex = /\(\s*\+\s*(\d+(?:\.\d+)?)/.exec(String(amt).replace(',', '.')); if (ex && UNITM[u]) n += +ex[1];
+    return { n, u };
   }
   const massOf = (amt, v) => { const a = parseAmt(amt); return a && MASSU.test(a.u) ? gramsOf(amt, v) : null; };
   function needOfItem(v) {
