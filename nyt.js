@@ -1,6 +1,13 @@
 // "Nyt i appen": vises én gang, når appen er blevet opdateret. Nyeste først. Ny post = nyt id.
 // Skriv for den, der bruger appen, ikke for udvikleren. Højst 3-4 punkter pr. post.
 window.NYT = [
+  { id: '2026-12-19a', dato: '19. dec.', titel: 'Tom start og tydeligere liste',
+    punkter: [
+      { h: 'Start på en ren side', p: 'Nye brugere starter uden forvalgte retter. Efter velkomsten lander man på Retter, så man selv vælger.' },
+      { h: 'Klaret ser klaret ud', p: 'En vare, der er i kurven, bliver overstreget og får et grønt flueben.' },
+      { h: 'Varerne først', p: 'Butik, Faste lister og Er den frisk? ligger nu foldet sammen under statuskortet, og Retter viser første ret højere oppe.' },
+      { h: 'Flere rettelser', p: 'Ødelagte kopier afvises, to åbne faner overskriver ikke hinanden, og komma-tal som "1,5 l mælk" bliver ikke til 5 stk.' }
+    ] },
   { id: '2026-12-16a', dato: '16. dec.', titel: 'Tryg deling og bedre indtastning',
     punkter: [
       { h: 'Sikker kopi', p: 'Hent opskrifter ind fra en kopi uden at miste noget. Der gemmes altid en sikkerhedskopi, som I kan hente tilbage under Profil.', href: '#/profil?vis=p-data' },
