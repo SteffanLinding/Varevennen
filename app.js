@@ -146,7 +146,6 @@
     if (!kind) return null;
     return kind === 'g' ? { kind, g } : { kind, n: Math.max(1, Math.ceil(cnt - 0.05)), unit };
   }
-  const needG = (v) => { const x = needOfItem(v); return x && x.kind === 'g' ? x.g : null; };
   const needText = (v) => { const x = needOfItem(v); if (!x) return ''; if (x.kind === 'g') return fmtG(x.g); const u = UNITM[x.unit]; return `${x.n} ${x.n === 1 ? u[0] : u[1]}`; };
   const packG = (v) => { const c = card(v); const p = c && prodOf(c, 1); return p && p.maengde ? massOf(p.maengde, v) : null; };
   const packCount = (v) => { const c = card(v); const p = c && prodOf(c, 1); const a = p && p.maengde ? parseAmt(p.maengde) : null; return a && UNITM[a.u] && !UNITM[a.u][2] ? { n: a.n, unit: UNITM[a.u][0] } : null; };
@@ -447,7 +446,6 @@
     const r = {}; Object.keys(tot).forEach((k) => { r[k] = Math.round(tot[k] / per); }); r.missing = missing; return r;
   }
   const fmtN = (x) => (x == null ? '–' : Number(x).toLocaleString('da-DK', { maximumFractionDigits: 1 }));
-  const nutLine = (n) => n ? `ca. ${n.kcal} kcal pr. person` : '';
   const nutBlock = (n) => n ? `<div class="nutri" role="group" aria-label="Næring pr. person"><span><b>ca. ${n.kcal}</b> kcal</span><span><b>${n.protein} g</b> protein</span><span><b>${n.kulh} g</b> kulhydrat</span><span><b>${n.fedt} g</b> fedt</span></div>${n.missing.length ? `<p class="meta">Uden ${esc(n.missing.map(lower1).join(', '))}, som appen ikke har tal for.</p>` : ''}` : '';
   // the household's food profile filters the cookbook
   function kostOk(d) {
@@ -468,7 +466,6 @@
   const TOEKOED = ['Hakket svinekød', 'Hakket oksekød', 'Kylling', 'Pølser', 'Fiskefilet', 'Svinekoteletter', 'Flæsk i skiver', 'Suppehøne', 'Laks', 'Flæskesteg', 'Kyllingespyd'];
   const remCfg = () => ({ on: true, dag: 'foer', tid: '18:00', ...((db.profil && db.profil.paamind) || {}) });
   const dayDate = (wk, idx) => { const m = weekStart(wk); return new Date(m.getUTCFullYear(), m.getUTCMonth(), m.getUTCDate() + idx); };
-  const shortDate = (wk, idx) => dayDate(wk, idx).toLocaleDateString('da-DK', { day: 'numeric', month: 'short' });
   const needOfW = (w, d) => (S.retter[d] || []).filter((v) => !blockOf(v) && !(w.skip && w.skip[d] && w.skip[d].includes(v)));
   const meatOf = (w, d) => needOfW(w, d).filter((v) => TOEKOED.includes(v));
   function remindAt(wk, idx) { const c = remCfg(); const [hh, mm] = c.tid.split(':').map(Number); const d = dayDate(wk, idx); return new Date(d.getFullYear(), d.getMonth(), d.getDate() - (c.dag === 'foer' ? 1 : 0), hh || 0, mm || 0); }
